@@ -1,5 +1,5 @@
 /** أفعال المستخدم على البيانات، كل فعل مع تراجع. */
-import { del, get, log, logId, patch, pref, put, reader, setLog, setPref, snapshot } from './store.ts';
+import { all, del, get, log, logId, patch, pref, put, reader, setLog, setPref, snapshot } from './store.ts';
 import type { Habit, Renew, Task } from './model.ts';
 import { met, periodStart } from './habit.ts';
 import { add, addMonths, L, today, uid } from './util.ts';
@@ -11,13 +11,14 @@ const party = (before: number | null, d: string): void => { if (d === today() &&
 
 export function taskDone(id: string): void {
   const t = get('task', id); if (!t) return; const was = score(today()), ids = [id], nid = uid(); if (t.rep) ids.push(nid); if (t.goal) ids.push(t.goal); const back = snapshot(ids);
-  if (t.done) { if (patch('task', id, { done: undefined })) mark(t, false); return; }
-  if (!patch('task', id, { done: Date.now(), sub: t.sub?.map(s => ({ ...s, x: s.x || Date.now() })) })) return; mark(t, true); vibe();
+  if (t.done) { if (patch('task', id, { done: undefined })) mark(id, t, false); return; }
+  if (!patch('task', id, { done: Date.now(), sub: t.sub?.map(s => ({ ...s, x: s.x || Date.now() })) })) return; mark(id, t, true); vibe();
   // المتكررة: ننشئ الموعد التالي، ونتجاوز ما فات منه
-  if (t.rep && t.d) { let n = t.d; do n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); while (n <= today() && n <= t.d); while (n < today()) n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); put('task', nid, { ...t, u: undefined, d: n, day: t.day || +t.d.slice(8), done: undefined, goal: undefined, step: undefined, sub: t.sub?.map(s => ({ t: s.t })) }); }
+  if (t.rep && t.d) { let n = t.d; do n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); while (n <= today() && n <= t.d); while (n < today()) n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); put('task', nid, { ...t, u: undefined, d: n, day: t.day || +t.d.slice(8), done: undefined, sub: t.sub?.map(s => ({ t: s.t })) }); }
   toast(L('أُنجزت', 'Done'), back); party(was, t.d || '');
 }
-function mark(t: Task, on: boolean): void { const g = t.goal && get('goal', t.goal); if (g && t.step) patch('goal', t.goal!, { steps: g.steps.map(s => (s.i === t.step ? { ...s, x: on ? Date.now() : undefined } : s)) }); }
+/** القسم يكتمل حين تكتمل كل دروسه، أو حين تكون هذه المهمة هي القسم نفسه */
+function mark(id: string, t: Task, on: boolean): void { const g = t.goal && get('goal', t.goal), s = g && g.steps.find(x => x.i === t.step); if (!g || !s) return; const sib = all('task').filter(x => x.d.goal === t.goal && x.d.step === t.step), full = s.task === id || (sib.length > 1 && sib.every(x => x.d.done)); if (on ? full && !s.x : !!s.x) patch('goal', t.goal!, { steps: g.steps.map(x => (x.i === t.step ? { ...x, x: on ? Date.now() : undefined } : x)) }); }
 export function subDone(id: string, i: number): void { const t = get('task', id); if (!t?.sub) return; const sub = t.sub.map((s, k) => (k === i ? { ...s, x: s.x ? undefined : Date.now() } : s)); if (patch('task', id, { sub }) && !t.done && sub.every(s => s.x)) taskDone(id); }
 export function stepDone(gid: string, sid: string): void { const g = get('goal', gid), s = g?.steps.find(x => x.i === sid); if (!g || !s) return; const on = !s.x, t = s.task && get('task', s.task); if (!patch('goal', gid, { steps: g.steps.map(x => (x.i === sid ? { ...x, x: on ? Date.now() : undefined } : x)) })) return; if (t) patch('task', s.task!, { done: on ? Date.now() : undefined }); if (on) { vibe(); if (g.steps.every(x => x.i === sid || x.x)) { confetti(); toast(L(`وصلت إلى هدفك: ${g.t}`, `Goal reached: ${g.t}`)); } } }
 

@@ -125,6 +125,29 @@ select tt.t(mh_board()::text not like '%سر%' and mh_board()::text not like '%@
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2';
 select tt.t(mh_board_join('علي حسن')->>'why' = 'taken', 'names are unique');
 select tt.t(mh_board()->'rows'->0 @> '{"me":false}' and tt.bad('select mh_admin_board()') and tt.bad('select mh_admin_stars()'), 'others see the row, not the admin list');
+-- صفحة الشخص: لا يخرج إلا ما سمح به
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+select mh_board_card('{"habits":true,"goals":false,"email":true}', '{"habits":[{"t":"قراءة"}],"goals":[{"t":"خاص"}],"email":"a@b.c","city":"x","lv":3}');
+select (mh_board()->'rows'->0->>'id') as pid \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2';
+select tt.t(mh_board_profile(:'pid')->'card' = '{"habits":[{"t":"قراءة"}],"lv":3}' and mh_board_profile(:'pid')::text not like '%خاص%' and mh_board_profile(:'pid')::text not like '%@%' and mh_board_profile(:'pid')->>'me' = 'false', 'profile shows only what its owner allowed');
+select tt.t(mh_board_profile(gen_random_uuid()) is null and mh_board_profile(:'pid')::text not like '%0000-0000%', 'no unknown profile and no account id');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select mh_board_card('{}', '{"habits":[1]}');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select tt.t(mh_board_profile(:'pid')->'card' = '{}', 'withdrawing a section hides it at once');
+-- الأهل: قسم مشترك وإرسال
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select mh_circle_new('بيتنا', 'family', 'أبو علي')->>'id' as fc \gset
+select mh_circle_invite(:'fc') as fcode \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select tt.t((mh_circle_join(:'fcode', 'أم علي')->>'ok')::boolean, 'family invite works');
+select mh_circle_snap(:'fc', '{"tasks":true,"road":false,"notes":true}', '{"tasks":[{"t":"موعد"}],"road":[{"t":"سر"}],"notes":"سر"}');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+select tt.t(mh_circle_views()::text like '%موعد%' and mh_circle_views()::text not like '%سر%', 'member sees only the shared section');
+select (select m->>'id' from jsonb_array_elements(mh_circles()->0->'members') m where not (m->>'me')::boolean) as mid \gset
+select mh_circle_send(:'fc', :'mid', 'buy', ' خبز ', null, null); select tt.t(jsonb_array_length(mh_circle_views()->'inbox') = 0, 'sender does not receive it');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select tt.t(mh_circle_views()->'inbox'->0 @> '{"kind":"buy","t":"خبز","nick":"أبو علي"}', 'member receives what was sent');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select mh_circle_take((mh_circle_views()->'inbox'->0->>'id')::uuid);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad'; select tt.t(mh_circle_views()->'members' = '[]' and tt.bad(format('select mh_circle_send(%L, %L, ''task'', ''x'')', :'fc', :'mid')) and tt.bad(format('select mh_circle_snap(%L, ''{}'', ''{}'')', :'fc')), 'outsider sees and sends nothing');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select mh_circle_take((mh_circle_views()->'inbox'->0->>'id')::uuid); select tt.t(mh_circle_views()->'inbox' = '[]', 'taken once'); select mh_circle_leave(:'fc');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select tt.t(mh_circle_views()::text not like '%موعد%', 'leaving hides the shared section'); select mh_circle_leave(:'fc');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad'; select mh_admin_board_hide((mh_admin_board()->0->>'id')::uuid, true);
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select tt.t(mh_board()->'rows' = '[]', 'admin can hide a name');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select tt.t((mh_board()->'me'->>'hidden')::boolean, 'owner knows it is hidden'); select mh_board_join('', false);

@@ -1,11 +1,14 @@
 /** عقل المساعد: يحوّل جملة عربية منطوقة أو مكتوبة إلى فعل. يعمل على الجهاز، بلا خادم وبلا ذكاء توليدي. */
-import { digits, parseBuy, parseTask } from './parse.ts';
-import { add, addMonths, dow, today } from './util.ts';
+import { parseBuy } from './parse.ts';
+import { buyItems, digits, isBuy, nz, number, quantity, read, toks, unitOf, type Ctx } from './nlp.ts';
+import { add, addMonths, dow, today, weekStart } from './util.ts';
 export interface TaskPlan { t: string; d?: string; at?: string; to?: string; u?: string; p: number; note?: string; sub?: string[]; rem?: number; rep?: 'd' | 'w' | 'm' }
-export type Ask = 'day' | 'left' | 'pray' | 'score' | 'streak' | 'goals' | 'subs' | 'buy' | 'plan' | 'help' | 'late';
+export interface HabitPlan { t: string; goal: number; unit?: string; days?: number; range?: 'am' | 'noon' | 'pm'; wd?: number[]; per?: 'week' | 'month'; at?: string; said?: boolean }
+export type Ask = 'day' | 'left' | 'pray' | 'score' | 'streak' | 'goals' | 'subs' | 'buy' | 'plan' | 'help' | 'late' | 'did' | 'when' | 'sum' | 'about' | 'best' | 'count' | 'sleep' | 'hi' | 'thanks';
+export interface Span { a: string; b: string; k: 'day' | 'week' | 'month' | 'year' }
 export type Intent =
-  | { k: 'task'; x: TaskPlan; sure: boolean } | { k: 'buy'; xs: string[] } | { k: 'habit'; t: string; goal: number; unit?: string; days?: number; range?: 'am' | 'noon' | 'pm' }
-  | { k: 'goal'; t: string; val?: number; unit?: string } | { k: 'log'; q: string; n?: number } | { k: 'pray'; p: string } | { k: 'move'; q: string; d?: string; at?: string } | { k: 'ask'; a: Ask; d?: string; p?: string } | { k: 'none' };
+  | { k: 'task'; x: TaskPlan; sure: boolean } | { k: 'buy'; xs: string[]; d?: string; at?: string } | ({ k: 'habit' } & HabitPlan)
+  | { k: 'goal'; t: string; val?: number; unit?: string } | { k: 'log'; q: string; n?: number } | { k: 'pray'; p: string } | { k: 'move'; q: string; d?: string; at?: string } | { k: 'ask'; a: Ask; d?: string; p?: string; q?: string; span?: Span } | { k: 'none' };
 /** للمقارنة فقط: بلا تشكيل ولا همزات ولا «ال» */
 export const norm = (s: string): string => digits(s).toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[؟?!.،,:«»"]/g, ' ').replace(/(^|\s)(?:وال|بال|لل|ال)(?=\S{2})/g, '$1').replace(/\s+/g, ' ').trim();
 const STOP = new Set('من في على الي عن مع ان هذا هذه لي يا انا قد اليوم'.split(' '));
@@ -14,78 +17,74 @@ const stem = (w: string): string => w.replace(/^(?:و|ب|ل|ف)(?=\S{3})/, '').r
 export function like(q: string, title: string): number { const a = norm(q).split(' ').filter(w => w.length > 1 && !STOP.has(w)), b = norm(title).split(' ').filter(w => w.length > 1 && !STOP.has(w)); if (!a.length || !b.length) return 0; const B = b.map(stem), hit = a.filter(w => { const s = stem(w); return B.some(x => x === s || (s.length > 2 && x.length > 2 && (x.startsWith(s) || s.startsWith(x)))); }).length; return hit / Math.max(1, Math.min(a.length, b.length)) * (0.7 + 0.3 * (hit / Math.max(a.length, b.length))); }
 export function best<T>(q: string, xs: T[], f: (x: T) => string): T | null { let m = 0.5, r: T | null = null; for (const x of xs) { const s = like(q, f(x)); if (s > m) { m = s; r = x; } } return r; }
 
-const HOURS: Array<[string, number]> = [['الواحدة|واحدة|وحدة|واحده|وحده', 1], ['الثانية عشرة|اثنا عشر|اثنتا عشرة|اثنعش|اطنعش|الثانية عشر', 12], ['الحادية عشرة|احدى عشر|إحدى عشرة|احدعش|الحادية عشر', 11], ['الثانية|اثنين|ثنتين|اثنتين|ثنين', 2], ['الثالثة|ثلاثة|ثلاث|تلاته', 3], ['الرابعة|أربعة|اربعة|أربع|اربع', 4], ['الخامسة|خمسة|خمس', 5], ['السادسة|ستة|ست', 6], ['السابعة|سبعة|سبع', 7], ['الثامنة|ثمانية|ثمان|ثمانيه', 8], ['التاسعة|تسعة|تسع', 9], ['العاشرة|عشرة|عشر', 10]];
-const NUMS: Record<string, number> = { 'أحد عشر': 11, 'إحدى عشرة': 11, 'اثني عشر': 12, 'اثنتي عشرة': 12, 'ثلاثة عشر': 13, 'ثلاث عشرة': 13, 'أربعة عشر': 14, 'أربع عشرة': 14, 'خمسة عشر': 15, 'خمس عشرة': 15, 'ستة عشر': 16, 'ست عشرة': 16, 'سبعة عشر': 17, 'سبع عشرة': 17, 'ثمانية عشر': 18, 'ثماني عشرة': 18, 'تسعة عشر': 19, 'تسع عشرة': 19, 'اثنا عشر': 12, 'اثنتا عشرة': 12, 'احد عشر': 11, 'اربعة عشر': 14, 'اربع عشرة': 14, اثنعش: 12, خمسطعش: 15, ستين: 60, سبعين: 70, ثمانين: 80, تسعين: 90, مئة: 100, مائة: 100, مية: 100, واحد: 1, واحدة: 1, اثنين: 2, ثلاث: 3, ثلاثة: 3, اربع: 4, أربع: 4, اربعة: 4, أربعة: 4, خمس: 5, خمسة: 5, ست: 6, ستة: 6, سبع: 7, سبعة: 7, ثمان: 8, ثماني: 8, ثمانية: 8, تسع: 9, تسعة: 9, عشر: 10, عشرة: 10, عشرين: 20, ثلاثين: 30, أربعين: 40, اربعين: 40, خمسين: 50 };
-const AM = 'صباحاً|صباحا|الصبح|الصباح|صباح|الفجر|فجراً|فجرا|ص|am', PM = 'مساءً|مساء|المساء|العصر|عصراً|عصرا|المغرب|الليل|بالليل|ليلاً|ليلا|العشاء|الظهر|ظهراً|ظهرا|م|pm';
-const W = '(?<=^|\\s)', Z = '(?=\\s|$|[،,.؟?])';
-/** «خمسة ونص العصر» و«ثلاثة إلا ربع» تصير وقتاً مكتوباً يفهمه محلل المهام */
-export function spoken(raw: string): string {
-  let s = ` ${digits(raw)} `.replace(/[\u064b\u064c\u064d\u064e\u064f\u0650\u0652]/g, m => (m === '\u064b' ? m : '')).replace(/\s+/g, ' ');
-  for (const [re, n] of HOURS) s = s.replace(new RegExp(`${W}(الساعة|الساعه|ساعة) (?:${re})${Z}`, 'g'), `$1 ${n}`).replace(new RegExp(`${W}(?:${re})(?= (?:ونصف|ونص|وربع|وثلث|إلا ربع|الا ربع|إلا ثلث|الا ثلث)?\\s?(?:${AM}|${PM})${Z})`, 'g'), String(n));
-  s = s.replace(/الساعه/g, 'الساعة');
-  const fr: Record<string, number> = { ونصف: 30, ونص: 30, وربع: 15, وثلث: 20, 'إلا ربع': -15, 'الا ربع': -15, 'إلا ثلث': -20, 'الا ثلث': -20 };
-  return s.replace(new RegExp(`${W}(الساعة )?(\\d{1,2})(?::(\\d{2}))?(?: (ونصف|ونص|وربع|وثلث|إلا ربع|الا ربع|إلا ثلث|الا ثلث))?(?: ?(${AM}|${PM}))?${Z}`, 'g'), (all, sa, h, m, f, p) => {
-    if (!sa && !m && !p && !f) return all; let H = +h, M = +(m || 0); if (H > 24 || M > 59) return all; if (f) { const x = H * 60 + M + fr[f]; H = Math.floor(((x + 1440) % 1440) / 60); M = ((x % 60) + 60) % 60; }
-    if (H > 12 || H === 0) return `الساعة ${String(H % 24).padStart(2, '0')}:${String(M).padStart(2, '0')}`;
-    const noon = p && /الظهر|ظهر/.test(p), am = p ? new RegExp(`^(?:${AM})$`).test(p) || (noon && H === 11) : false, pm = p ? !am : H <= 6 || H === 12; return `الساعة ${H}:${String(M).padStart(2, '0')} ${am ? 'ص' : pm ? 'م' : 'ص'}`; }).trim();
-}
-const hhmm = (n: number): string => { const x = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
-const word = (s: string): number | undefined => (/^\d+(\.\d+)?$/.test(s) ? +s : NUMS[s]);
-const NK = Object.keys(NUMS).sort((a, b) => b.length - a.length).join('|');
-const NW = `\\d+(?:\\.\\d+)?|${NK}`;
-export interface Ctx { base?: string; now?: number; pray?: Record<string, number>; bed?: number }
-const PR: Array<[string, string]> = [['الفجر', 'f'], ['الظهر', 'd'], ['العصر', 'a'], ['المغرب', 'm'], ['العشاء', 'i']];
-export const prayerIn = (s: string): string | undefined => PR.find(([n]) => new RegExp(`${W}(?:و|ب|ل)?${n}${Z}`).test(s))?.[1];
+export type { Ctx };
+const PR: Array<[RegExp, string]> = [[/^(?:و|ب|ل)?(?:ال)?(?:فجر|صبح)$/, 'f'], [/^(?:و|ب|ل)?(?:ال)?[ظض]هر$/, 'd'], [/^(?:و|ب|ل)?(?:ال)?عصر$/, 'a'], [/^(?:و|ب|ل)?(?:ال)?مغرب$/, 'm'], [/^(?:و|ب|ل)?(?:ال)?(?:عشاء|عشا)$/, 'i']];
+export const prayerIn = (s: string): string | undefined => { for (const t of toks(s)) { const p = PR.find(x => x[0].test(t.n)); if (p) return p[1]; } return undefined; };
+const C0 = (c: Ctx): Ctx & { base: string } => ({ ...c, base: c.base || today() });
 /** يستخرج المهمة وتفاصيلها ووقتها */
 export function taskFrom(raw: string, c: Ctx = {}): TaskPlan {
-  const base = c.base || today(); let s = ` ${raw.replace(/\s+/g, ' ').trim()} `, d: string | undefined, at: string | undefined, rem: number | undefined, rep: TaskPlan['rep'], note: string | undefined, sub: string[] | undefined;
-  const cut = (re: string, f: (m: RegExpMatchArray) => boolean | void): void => { const m = s.match(new RegExp(W + '(?:' + re + ')' + Z, 'i')); if (m && f(m) !== false) s = s.replace(m[0], ' '); };
-  // الخطوات والتفاصيل في آخر الجملة غالباً
-  s = s.replace(/\s(?:و?خطواتها|و?الخطوات|بخطوات|و?خطواته)[:،]?\s(.+?)(?=\s(?:و?(?:ال)?تفاصيل|و?ملاحظة)|\s*$)/, (_, x: string) => { sub = x.split(/\s*(?:،|,|\sثم\s|\sوبعدها\s|\sوبعدين\s)\s*/).flatMap((y, _i, A) => (A.length === 1 ? y.split(/\sو(?=\S{3})/) : [y])).map(y => y.replace(/^و(?=ا)/, '').trim()).filter(Boolean).slice(0, 20); return ' '; });
-  s = s.replace(/\s(?:و?(?:ال)?تفاصيلها|و?(?:ال)?تفاصيل|و?ملاحظة|و?الملاحظة|details?)[:،]?\s(.+)$/, (_, x: string) => { note = x.trim(); return ' '; });
-  cut(`(?:و?ذكرني|و?ذكّرني|ونبهني|و?نبّهني) (?:قبلها |قبله )?(?:ب|قبل )(?:ها |ه )?(يومين|يوم|ساعتين|ساعة|نصف ساعة|نص ساعة|ربع ساعة|(${NW}) ?(?:دقيقة|دقائق|دقايق|ساعات|ساعة|أيام|ايام))`, m => { const x = m[1], n = m[2] ? word(m[2]) || 0 : 0; rem = x === 'يومين' ? 2880 : x === 'يوم' ? 1440 : x === 'ساعتين' ? 120 : x === 'ساعة' ? 60 : /^نص/.test(x) ? 30 : /^ربع/.test(x) ? 15 : /ساع/.test(x) ? n * 60 : /يام/.test(x) ? n * 1440 : n; });
-  const lead = /^\s*(?:من فضلك |لو سمحت |نيسب |يا نيسب |محور )?(?:(?:أضف|اضف|ضيف|ضف|سجل|سجّل|اكتب|أنشئ|حط)(?: لي)?(?: (?:مهمة|مهمه|موعد|موعداً|تذكير|تذكيراً))?(?: جديدة| جديد)?(?: (?:باسم|بعنوان|اسمها))?|(?:ذكرني|ذكّرني|نبهني|نبّهني|فكرني)(?: (?:أن|ان|بأن|إني|اني))?|(?:مهمة|مهمه)(?: جديدة)?|(?:لازم|يجب أن|أريد أن|اريد ان|أريد|اريد|عندي|علي أن|عليّ أن))\s+/;
-  const told = /^\s*(?:ذكرني|ذكّرني|نبهني|نبّهني|فكرني)/.test(s); for (let i = 0; i < 2; i++) s = ` ${s.replace(lead, '')}`;
-  // نسبياً من الآن
-  const now = c.now ?? new Date().getHours() * 60 + new Date().getMinutes(), from = (m: number): void => { const x = now + m; d = add(base, Math.floor(x / 1440)); at = hhmm(x); };
-  cut(`بعد (نصف ساعة|نص ساعة|ربع ساعة|ساعتين|ساعة|(${NW}) (?:دقيقة|دقائق|دقايق|ساعات|ساعة))`, m => { const x = m[1], n = m[2] ? word(m[2]) || 0 : 0; from(x === 'ساعتين' ? 120 : x === 'ساعة' ? 60 : /^نص/.test(x) ? 30 : /^ربع/.test(x) ? 15 : /ساع/.test(x) ? n * 60 : n); });
-  if (!at) cut(`بعد (يومين|أسبوعين|اسبوعين|أسبوع|اسبوع|شهر|(${NW}) (?:أيام|ايام|يوم|أسابيع|اسابيع))`, m => { const x = m[1], n = m[2] ? word(m[2]) || 1 : 1; d = x === 'يومين' ? add(base, 2) : /سبوعين/.test(x) ? add(base, 14) : /^.?سبوع$/.test(x) ? add(base, 7) : x === 'شهر' ? addMonths(base, 1) : /سابيع/.test(x) ? add(base, 7 * n) : add(base, n); });
-  if (!at && c.pray) cut('(بعد|قبل|عند|وقت) (?:صلاة |أذان |اذان )?(الفجر|الظهر|العصر|المغرب|العشاء)', m => { const k = PR.find(x => x[0] === m[2])![1], t = c.pray![k]; if (t === undefined) return false; at = hhmm(Math.round((t + (m[1] === 'بعد' ? 20 : m[1] === 'قبل' ? -30 : 0)) / 5) * 5); });
-  if (!at) cut('قبل النوم', () => { at = hhmm((c.bed ?? 1380) - 30); });
-  cut('كل يوم|يومياً|يوميا', () => { rep = 'd'; }); if (!rep) cut('كل أسبوع|كل اسبوع|أسبوعياً|اسبوعيا', () => { rep = 'w'; }); if (!rep) cut('كل شهر|شهرياً|شهريا', () => { rep = 'm'; });
-  if (!rep) { const m = s.match(new RegExp(`${W}كل (?=(?:يوم )?(?:الأحد|الاحد|أحد|احد|الإثنين|الاثنين|اثنين|إثنين|الثلاثاء|ثلاثاء|الأربعاء|الاربعاء|أربعاء|اربعاء|الخميس|خميس|الجمعة|جمعة|السبت|سبت)${Z})`)); if (m) { rep = 'w'; s = s.replace(m[0], '').replace(/(?<=\s)(أحد|احد|إثنين|اثنين|ثلاثاء|أربعاء|اربعاء|خميس|جمعة|سبت)(?=\s|$)/, 'ال$1'); } }
-  s = s.replace(/\s(?:في|على|عند) (?=الساعة|تمام|يوم|غد|اليوم|بكرة|باچر|الأحد|الاحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/g, ' ').replace(/\sتمام (?=الساعة)/g, ' ').replace(/\s(مهمة جداً|مهم جداً|ضروري جداً|بأهمية عالية)(?=\s|$)/, ' عاجل');
-  const sp = spoken(s), p = parseTask(sp, base); p.d = parseTask(sp.replace(/(?:من|from) .{1,14}(?:إلى|الى|حتى|to) (?:الساعة )?\d{1,2}(?::\d{2})?(?: ?[صم])?/g, ' ').replace(/الساعة \d{1,2}:\d{2}(?: [صم])?/g, ' '), base).d; if (p.d) d = d && at && !p.at ? d : p.d; if (p.at && !at) at = p.at; if (rep && !d) d = base; if (at && !d) d = c.now !== undefined && +at.slice(0, 2) * 60 + +at.slice(3) <= now && base === (c.base || today()) ? add(base, 1) : base;
-  if (at && !p.d && !rep && d === base && +at.slice(0, 2) * 60 + +at.slice(3) <= now) d = add(base, 1);
-  if (rep === 'w' && p.d === undefined && !d) d = base; if (told && at && rem === undefined) rem = 0;
-  let t = p.t.replace(/^(?:أن|ان|ب|في|على|و|موعد مع)\s+/, m => (m.startsWith('موعد') ? m : '')).replace(/\s(?:في|على|عند|و|يوم|الساعة)$/, '').trim(); if (told) t = t.replace(/^ب(?=ال|\S{4})/, '');
-  return { t: t || raw.trim(), d, at, ...(p.to && at === p.at ? { to: p.to } : {}), ...(p.u ? { u: p.u } : {}), p: p.p, ...(note ? { note } : {}), ...(sub?.length ? { sub } : {}), ...(rem !== undefined && at ? { rem } : {}), ...(rep ? { rep } : {}) };
+  const r = read(raw, { now: new Date().getHours() * 60 + new Date().getMinutes(), ...C0(c) });
+  return { t: r.t || raw.trim(), d: r.d, at: r.at, ...(r.to ? { to: r.to } : {}), ...(r.u ? { u: r.u } : {}), p: r.p, ...(r.note ? { note: r.note } : {}), ...(r.sub?.length ? { sub: r.sub } : {}), ...(r.rem !== undefined ? { rem: r.rem } : {}), ...(r.rep ? { rep: r.rep } : {}) };
 }
-const UNIT = 'أكواب|اكواب|كوب|كاسات|صفحات|صفحة|دقيقة|دقائق|دقايق|ساعات|ساعة|خطوة|خطوات|كم|كيلومتر|كيلو|مرات|مرة|لتر|كتب|كتاب|كتابا|كتاباً|سورة|أيام|يوم';
-export const unitOf = (u: string): string => (/^[أا]?كواب$|كاس/.test(u) || u === 'كوب' ? 'كوب' : /صفح/.test(u) ? 'صفحة' : /دق/.test(u) ? 'دقيقة' : /ساع/.test(u) ? 'ساعة' : /خطو/.test(u) ? 'خطوة' : /كيلو|كم/.test(u) ? 'كم' : /مر/.test(u) ? 'مرة' : /كت/.test(u) ? 'كتاب' : /يوم|أيام/.test(u) ? 'يوم' : u);
+const NAMES: Array<[RegExp, string]> = [[/^(?:ال)?(?:مشي|امشي|تمشي|نمشي|اتمشي|مشيه)$/, 'المشي'], [/^(?:ال)?(?:جري|ركض|اركض|اجري|هروله|اهرول)$/, 'الجري'], [/^(?:اقرا|اقره|قراءه|قرايه|اقري|القراءه|القرايه|مطالعه|اطالع)$/, 'القراءة'], [/^(?:ادرس|دراسه|الدراسه|اذاكر|مذاكره)$/, 'الدراسة'], [/^(?:اتمرن|تمرين|التمرين|اتدرب|رياضه|الرياضه)$/, 'الرياضة'], [/^(?:اشرب|شرب)(?: (?:ال)?(?:ماء|مي|ماي|مويه|ميه|مويا|مايه|الميه))?$/, 'شرب الماء'], [/^(?:ال)?(?:استغفار|استغفر)(?: الله)?$/, 'الاستغفار'], [/^(?:تامل|اتامل|التامل)$/, 'التأمل']];
+/** «المشي 8500»: الوحدة تُفهم من العادة نفسها */
+const inferUnit = (n: string, v: number): string => (/مشي|خطو/.test(n) ? (v >= 300 ? 'خطوة' : 'دقيقة') : /شرب|ماء|ماي|مويه|ميه/.test(n) ? 'كوب' : /قرا|قره|مطالع|كتاب/.test(n) ? 'صفحة' : /جري|ركض|هرول/.test(n) ? (v > 15 ? 'دقيقة' : 'كم') : /درس|دراس|ذاكر|رياض|تمرين|تمرن|تامل|سباح|نوم/.test(n) ? 'دقيقة' : /حفظ|تلاو|قران/.test(n) ? 'آية' : 'مرة');
+export function habitFrom(raw: string, c: Ctx = {}): HabitPlan {
+  const r = read(raw, C0(c), 'habit'); let t = r.t.replace(/\s(?:يومياً|يوميا|مرة|مره)$/, '').trim(); const n = toks(t).map(x => x.n).join(' '), nm = NAMES.find(x => x[0].test(n)); if (nm) t = nm[1];
+  const q = r.qty, goal = q ? q.v : 1, unit = q ? q.unit || inferUnit(n, q.v) : undefined, wd = r.wd && r.wd.length < 7 ? r.wd : undefined;
+  return { t: t || raw.trim(), goal, unit, days: r.days && r.days < 7 ? r.days : undefined, range: r.at && !r.soft ? r.range : r.range, ...(wd ? { wd } : {}), ...(r.per ? { per: r.per } : {}), ...(r.at && !r.soft ? { at: r.at } : {}), ...(q ? { said: true } : {}) };
+}
+export function goalFrom(raw: string): { t: string; val?: number; unit?: string } {
+  const T = toks(raw); let i = 0; while (i < T.length - 1 && /^(?:اضف|اضيف|ضيف|سجل|اريد|ابي|بدي|عايز|هدف|هدفي|هدفا|جديد|جديدا|السنه|سنوي|سنويا|لهذه|هذه|لهالسنه|اني|ان|هو|هاي|:|,)$/.test(T[i].n)) i++;
+  const X = T.slice(i); for (let k = 0; k < X.length; k++) { const q = quantity(X, k); if (q) return { t: X.map(x => x.w).join(' '), val: q.v, unit: q.unit }; const v = number(X, k); if (v && v.v > 1 && v.v !== +today().slice(0, 4) && !/^20\d\d$/.test(X[k].n) && X[v.j]) { const u = X[v.j].w; if (/^(?:سنه|عام|شهر|اشهر|سنوات|%)$/.test(X[v.j].n)) continue; return { t: X.map(x => x.w).join(' '), val: v.v, unit: u.slice(0, 20) }; } }
+  return { t: X.map(x => x.w).join(' ') };
+}
+const MN: Array<[RegExp, number]> = [[/يناير|كانون الثاني/, 1], [/شباط|فبراير/, 2], [/اذار|مارس/, 3], [/نيسان|ابريل/, 4], [/ايار|مايو/, 5], [/حزيران|يونيو|يونيه/, 6], [/تموز|يوليو|يوليه/, 7], [/اغسطس|(?:شهر|في) اب(?:\s|$)/, 8], [/ايلول|سبتمبر/, 9], [/اكتوبر|تشرين الاول/, 10], [/نوفمبر|تشرين الثاني/, 11], [/ديسمبر|كانون الاول/, 12]];
+/** المدة التي يسأل عنها: أمس، الأسبوع الماضي، شهر 3، سنة 2026 */
+export function spanOf(raw: string, base: string): Span | undefined {
+  const n = toks(raw).map(x => x.n).join(' '), y = +base.slice(0, 4), PAST = /ماضي|ماضيه|فات|فاتت|سابق|الي راح|اللي راح|الراح|راح|last/, mo = (Y: number, M: number): Span => { const a = `${Y}-${String(M).padStart(2, '0')}-01`; return { a, b: add(addMonths(a, 1), -1), k: 'month' }; };
+  if (/(?:^| )(?:اول امس|اول البارحه|قبل امس|اولت امس|اول مبارح)/.test(n)) { const d = add(base, -2); return { a: d, b: d, k: 'day' }; } if (/(?:^| )(?:امس|البارحه|مبارح|امبارح|البارح|yesterday)(?: |$)/.test(n)) { const d = add(base, -1); return { a: d, b: d, k: 'day' }; }
+  const Y4 = n.match(/(?:^| )(20\d\d)(?: |$)/); const m = MN.find(x => x[0].test(n)); if (m) { const Y = Y4 ? +Y4[1] : m[1] > +base.slice(5, 7) ? y - 1 : y; return mo(Y, m[1]); } const sm = n.match(/شهر (\d{1,2})(?: |$)/); if (sm && +sm[1] >= 1 && +sm[1] <= 12) return mo(Y4 ? +Y4[1] : +sm[1] > +base.slice(5, 7) ? y - 1 : y, +sm[1]);
+  if (Y4) return { a: `${Y4[1]}-01-01`, b: `${Y4[1]}-12-31`, k: 'year' }; if (/(?:سنه|عام|year)/.test(n) && !/اهداف|هدف/.test(n)) { const Y = PAST.test(n) ? y - 1 : y; return { a: `${Y}-01-01`, b: `${Y}-12-31`, k: 'year' }; }
+  if (/شهر|month/.test(n)) return PAST.test(n) ? mo(+addMonths(base, -1).slice(0, 4), +addMonths(base, -1).slice(5, 7)) : mo(y, +base.slice(5, 7)); if (/اسبوع|سبوع|week/.test(n)) { const w = weekStart(base), a = PAST.test(n) ? add(w, -7) : w; return { a, b: add(a, 6), k: 'week' }; }
+  return undefined;
+}
+const Q0 = /^(?:ماذا|ما|شنو|شنهو|شكو|شنسوي|ايش|اش|وش|شو|ايه|متي|شوكت|شوقت|امتي|ايمتي|كم|شكد|قديش|اديش|كيف|شلون|ازاي|كيفاش|هل|اين|وين|فين|اعرض|ارني|ورني|وريني|شوفني|راويني|قل|قلي|كلي|اعطني|اعطيني|انطيني|هات|لماذا|ليش|ليه|من|اي|ملخص|لخص|تقرير|احصائيات|احصاء|what|when|how|did|show|why|where)$/;
+const HOWTO = /^(?:كيف|شلون|ازاي|كيفاش|وين|اين|فين|ما|شنو|وش|ايش|شو|ايه|ليش|لماذا|ليه|how|where|what|why)$/;
+const DONE: Array<[RegExp, string]> = [[/^(?:خلصت|انجزت|اكملت|كملت|انهيت|انتهيت|سويت|عملت|تم|تمت|خلصنا|درت|done|finished)$/, ''], [/^شربت$/, 'شرب'], [/^(?:قرات|قريت|طالعت)$/, 'قراءة'], [/^(?:مشيت|تمشيت)$/, 'المشي'], [/^(?:جريت|ركضت|هرولت)$/, 'الجري'], [/^(?:تمرنت|لعبت)$/, 'تمرين رياضة'], [/^(?:درست|ذاكرت)$/, 'دراسة'], [/^حفظت$/, 'حفظ'], [/^(?:نظفت|رتبت)$/, 'تنظيف'], [/^تصدقت$/, 'صدقة'], [/^(?:راجعت)$/, 'مراجعة'], [/^(?:اتصلت|كلمت)$/, 'اتصل'], [/^(?:دفعت)$/, 'دفع'], [/^(?:اشتريت|جبت)$/, 'اشتري']];
 export function understand(raw: string, c: Ctx = {}): Intent {
-  const s = digits(raw).replace(/\s+/g, ' ').trim(), n = norm(s), q = /[؟?]\s*$/.test(s) || /^(?:و?(?:ماذا|ما|شنو|شكو|ايش|إيش|وش|متى|متي|كم|كيف|هل|أين|اين|وين|شلون|اعرض|أرني|ارني|قل لي|what|when|how))(?:\s|$)/i.test(s), day = (): string | undefined => parseTask(s.replace(/[؟?]/g, ' '), c.base || today()).d;
-  if (!n) return { k: 'none' };
-  if (/^(?:مساعده|ساعدني|help|ماذا تستطيع|ماذا تفعل|شنو تسوي|كيف استخدمك|كيف استعملك)/.test(n)) return { k: 'ask', a: 'help' };
-  if (/(?:رتب|نظم|خطط|جدول)(?: لي)? (?:يوم|ليوم|مهام)|plan my day/.test(n)) return { k: 'ask', a: 'plan', d: day() };
-  if (q || /^(?:مهامي|عاداتي|اهدافي|جدولي|يومي|صلاه|مواقيت|انجازي|نسبتي|سلسلتي|مشترياتي|اشتراكاتي)/.test(n)) {
-    const p = prayerIn(s); if (/صلا|اذان|موقيت|مواقيت/.test(n) || (p && /متي/.test(n))) return { k: 'ask', a: 'pray', p, d: day() };
-    if (/سلسل/.test(n)) return { k: 'ask', a: 'streak' }; if (/هدف|اهداف/.test(n)) return { k: 'ask', a: 'goals' }; if (/اشتراك|يتجدد|تجديد/.test(n)) return { k: 'ask', a: 'subs' }; if (/اشتري|مشتريات|تسوق|شراء/.test(n)) return { k: 'ask', a: 'buy' };
-    if (/متاخر|فات|فاتني/.test(n)) return { k: 'ask', a: 'late' }; if (/انجز|انجاز|نسب|تقدم|اداء/.test(n)) return { k: 'ask', a: 'score' }; if (/بقي|باقي|تبقي|متبقي/.test(n)) return { k: 'ask', a: 'left' }; if (/عند|مهام|جدول|يوم|غد|عليّ|علي|مواعيد|موعد|today|tomorrow/.test(n)) return { k: 'ask', a: 'day', d: day() }; if (q) return { k: 'none' };
+  const cc = C0(c), s = digits(raw).replace(/\s+/g, ' ').trim(), T = toks(s), n = T.map(x => x.n).join(' '), a = T[0]?.n || '', mark = /[؟?]\s*$/.test(raw.trim());
+  if (!n) return { k: 'none' }; const day = (): string | undefined => read(s.replace(/[؟?]/g, ' '), { ...cc, now: undefined }).d;
+  if (/^(?:السلام عليكم|سلام|مرحبا|هلا|هلو|اهلا|صباح الخير|مساء الخير|شلونك|كيفك|كيف حالك|شخبارك|ازيك|hi|hello)(?: |$)/.test(n) && T.length <= 4) return { k: 'ask', a: 'hi' }; if (/^(?:شكرا|تسلم|مشكور|يسلمو|جزاك|عاشت|thanks|thank)/.test(n)) return { k: 'ask', a: 'thanks' };
+  if (/^(?:مساعده|ساعدني|help|ماذا تستطيع|ماذا تفعل|شنو تسوي|شتسوي|شتكدر|شنو تكدر|كيف استخدمك|كيف استعملك|شو بتعمل|وش تسوي|بتعمل ايه)/.test(n)) return { k: 'ask', a: 'help' };
+  if (/(?:رتب|نظم|خطط|جدول)(?:لي)?(?: لي)? (?:يومي|ليومي|مهامي|اليوم)|plan my day/.test(n)) return { k: 'ask', a: 'plan', d: day() };
+  // «خلصت التقرير؟» سؤال، و«خلصت التقرير» خبر
+  const hal = /^(?:هل|did)$/.test(a), D = DONE.find(d => d[0].test(hal ? T[1]?.n || '' : a)); if ((hal || mark) && (D || /^(?:صليت|صمت|نمت)$/.test(hal ? T[1]?.n || '' : a))) { const v = hal ? T[1].n : a, sp = spanOf(s, cc.base); if (v === 'صليت') return { k: 'ask', a: 'did', p: prayerIn(s), q: 'صلاة', span: sp }; const rest = T.slice(hal ? 2 : 1).filter(x => !/^(?:اليوم|امس|البارحه|مبارح|امبارح|هل|من|الاسبوع|الشهر|السنه|الماضي|الماضيه|هذا|هذه|في|كل|بعد|لا|او|لو|لو لا)$/.test(x.n)).map(x => x.w).join(' '); return { k: 'ask', a: 'did', q: `${D?.[1] || ''} ${rest}`.replace(/[؟?]/g, '').trim(), span: sp }; }
+  if (/^(?:متي|شوكت|امتي|ايمتي|when)$/.test(a) && /(?:اخر مره|اخر|خلصت|انجزت|اكملت|كملت|سويت|عملت|اشتريت|دفعت|راجعت|اتصلت|زرت)/.test(n) && !/اذان|صلاه (?:ال)/.test(n)) return { k: 'ask', a: 'when', q: T.slice(1).filter(x => !/^(?:كانت|كان|اخر|مره|فيها)$/.test(x.n)).map(x => DONE.find(z => z[0].test(x.n))?.[1] ?? x.w).join(' ').replace(/[؟?]/g, '').replace(/\s+/g, ' ').trim() };
+  const q = mark || Q0.test(a) || hal;
+  if (q || /^(?:مهامي|عاداتي|اهدافي|جدولي|يومي|صلاه|مواقيت|انجازي|نسبتي|سلسلتي|مشترياتي|اشتراكاتي|نومي|نقاطي|ملخص|تقرير|احصائياتي)/.test(n)) {
+    const p = prayerIn(s), sp = spanOf(s, cc.base), how = HOWTO.test(a) && /(?:اضيف|اضف|اسوي|اسجل|احذف|امسح|اعدل|اغير|اغيره|ابدل|ادعو|ادعي|اشارك|اصدر|انزل|احمل|افعل|اشغل|اوقف|اثبت|استخدم|استعمل|اربط|ارتب|تعني|معني|يعني|فائده|فايده|الفرق|يشتغل|يعمل|تشتغل|تعمل|تحسب|احسب|اشوف|القي|الكي|الاقي|فين|زر|تبويب|صفحه|قسم|ميزه|اعمل|اجيب|احفظ|ارجع|استرجع|احدد|اختار|ادخل|اخفي|اظهر)/.test(n);
+    if (how && !/صلاه (?:ال)?(?:فجر|ظهر|عصر|مغرب|عشا)/.test(n) && !/^(?:كيف|شلون) (?:انجازي|ادائي|يومي|نومي|اهدافي)/.test(n)) return { k: 'ask', a: 'about', q: s };
+    if (/^(?:ما|شنو|شو|ايش|وش|ايه|what) (?:هو |هي |هذا |هاي |معني |فائده |فايده )?(?:ال)?(?:نيسب|تطبيق|لوحه الشرف|صداره|مسار|رؤيه|رويه|مختبر|رفيق|نقاط|عبادتي|وضوء|تقارير|سلسله|الطريق)(?: |$)/.test(n) && !/كم/.test(n)) return { k: 'ask', a: 'about', q: s };
+    if (sp && /ملخص|لخص|انجز|انجاز|سويت|عملت|تقرير|تفاصيل|احصا|كيف كان|شلون كان|شلون جان|كيف|شلون|شكد|كم|ماذا|شنو|وش|شو|ايش|ورني|راويني|عرض|حصاد/.test(n) && !/متاخر|سلسل|اشتراك|صلا/.test(n)) { if (/نمت|نوم|نومي/.test(n)) return { k: 'ask', a: 'sleep', span: sp }; const hit = n.match(/^(?:كم|شكد|قديش|اديش) (?:مره |يوم |كوب |صفحه |خطوه |ساعه |ركعه )?(.+)$/); if (hit && /(?:مشيت|شربت|قرات|قريت|درست|تمرنت|جريت|ركضت|حفظت|صليت|خطوه|كوب|صفحه)/.test(n)) { const w = T.find(x => DONE.some(d => d[1] && d[0].test(x.n))), r0 = w ? DONE.find(d => d[1] && d[0].test(w.n))![1] : ''; return { k: 'ask', a: 'count', q: `${/خطوه/.test(n) ? '' : r0} ${/خطوه/.test(n) ? 'المشي' : /كوب/.test(n) ? 'الماء' : /صفحه/.test(n) && !r0 ? 'القراءة' : ''}`.trim(), span: sp }; } return { k: 'ask', a: 'sum', span: sp }; }
+    if (/نمت|نومي|النوم/.test(n) && !p) return { k: 'ask', a: 'sleep', span: sp };
+    if (/صلا|اذان|موقيت|مواقيت|ياذن/.test(n) || (p && /^(?:متي|شوكت|امتي|ايمتي|كم)/.test(n))) return { k: 'ask', a: 'pray', p, d: day() };
+    if (/سلسل|streak/.test(n)) return { k: 'ask', a: 'streak' }; if (/هدف|اهداف|goal/.test(n)) return { k: 'ask', a: 'goals' }; if (/اشتراك|يتجدد|تجديد/.test(n)) return { k: 'ask', a: 'subs' }; if (/اشتري|مشتريات|تسوق|شراء|ناقص/.test(n)) return { k: 'ask', a: 'buy' };
+    if (/افضل|احسن|اقوي|اكثر عاده|best/.test(n)) return { k: 'ask', a: 'best', span: sp };
+    if (/متاخر|فات|فاتني|ناسي|نسيت/.test(n)) return { k: 'ask', a: 'late' }; if (/انجز|انجاز|نسب|تقدم|اداء|نقاط|شلوني|score/.test(n)) return { k: 'ask', a: 'score' }; if (/بقي|باقي|تبقي|متبقي|بقه|ظل|ضل|left/.test(n)) return { k: 'ask', a: 'left' }; if (/عند|مهام|جدول|يوم|غد|باجر|بكر|علي|مواعيد|موعد|ورا|عادات|عاداتي|today|tomorrow/.test(n)) return { k: 'ask', a: 'day', d: day() }; if (q) return { k: 'none' };
   }
-  let m = s.match(/^(?:صليت|صلّيت|أديت صلاة)\s+(.+)$/); if (m) { const p = prayerIn(m[1]); if (p) return { k: 'pray', p }; }
-  if ((m = s.match(/^(?:أجل|اجل|أجّل|اجّل|أخر|اخر|أخّر|انقل|حوّل|حول)\s+(?:مهمة |مهمه |موعد )?(.+?)\s+(?:إلى|الى|لـ|ل)\s?(.+)$/))) { const x = parseTask(spoken(`x ${m[2].replace(/^(?:يوم|ال?ى)\s/, '')}`), c.base || today()), y = m[2].startsWith('غد') ? add(c.base || today(), 1) : x.d; if (y || x.at) return { k: 'move', q: m[1], d: y, at: x.at }; }
-  if ((m = s.match(/^(?:أضف|اضف|ضيف|ضف|سجل|أريد|اريد|أنشئ)?\s?(?:لي )?عادة(?: جديدة)?(?: (?:اسمها|باسم))?\s+(.+)$/))) {
-    let t = ` ${m[1]} `, goal = 1, unit: string | undefined, days: number | undefined, range: 'am' | 'noon' | 'pm' | undefined; t = t.replace(new RegExp(`\\s(${NW})\\s(?:مرات|مرة|أيام|ايام)\\s(?:في الأسبوع|في الاسبوع|بالأسبوع|بالاسبوع|كل أسبوع|كل اسبوع|أسبوعياً|اسبوعيا)(?=\\s)`), (_, x: string) => { days = Math.min(7, Math.max(1, word(x) || 1)); return ' '; }).replace(/\s(?:كل يوم|يومياً|يوميا|في اليوم|باليوم)(?=\s)/g, ' ').replace(new RegExp(`\\s(${NW})\\s(${UNIT})(?=\\s)`), (_, x: string, u: string) => { goal = word(x) || 1; unit = unitOf(u); return ' '; }).replace(/\s(صباحاً|صباحا|الصبح|في الصباح)(?=\s)/, () => { range = 'am'; return ' '; }).replace(/\s(مساءً|مساء|في المساء|بالليل|ليلاً|ليلا)(?=\s)/, () => { range = 'pm'; return ' '; }).replace(/\s(ظهراً|ظهرا|بعد الظهر|العصر)(?=\s)/, () => { range = 'noon'; return ' '; });
-    return { k: 'habit', t: t.trim().replace(/^(?:أن|ان)\s/, ''), goal, unit, days: days === 7 ? undefined : days, range }; }
-  if ((m = s.match(/^(?:أضف|اضف|ضيف|سجل|أريد|اريد)?\s?(?:لي )?هدف(?:اً|ا)?(?: (?:جديد|جديداً|السنة|سنوي|سنوياً|هذه السنة|لهذه السنة))*[:،]?\s+(.+)$/))) { const x = m[1].match(new RegExp(`(?:^|\\s)(${NW})\\s(${UNIT})`)); return { k: 'goal', t: m[1], val: x ? word(x[1]) : undefined, unit: x ? unitOf(x[2]) : undefined }; }
-  if ((m = s.match(/^(?:و?(?:أريد أن |اريد ان |لازم |ذكرني |ذكّرني )?(?:أن )?(?:اشتر|اشتري|أشتري|نشتري|شراء)|(?:أضف|اضف|ضيف|حط)\s(.+?)\s(?:إلى|الى|في|ل|على)\s?(?:قائمة )?(?:ال|ل)?(?:مشتريات|تسوق|التسوق|المشتريات|لمشتريات|لتسوق))(?:\s+(.+))?$/)) && !/الساعة|غداً|غدا|بكرة/.test(s)) { const xs = (m[1] || m[2] || '').split(/\s*[،,]\s*|\s+و\s?(?=\S{2})/).map(x => x.trim()).filter(Boolean); if (xs.length) return { k: 'buy', xs: xs.map(x => x.replace(new RegExp(`^(${NK})\\s`), (_, y: string) => `${NUMS[y]} `)) }; }
-  if ((m = s.match(/^(?:لقد |قد )?(?:خلصت|خلّصت|أنجزت|انجزت|أكملت|اكملت|كملت|كمّلت|أنهيت|انهيت|انتهيت من|سويت|عملت|تم|تمت|شربت|قرأت|قريت|مشيت|جريت|ركضت|تمرنت|درست|حفظت|نظفت|تصدقت|done)(?:\s+(.+))?$/i))) {
-    const v = s.split(' ')[0], root: Record<string, string> = { شربت: 'شرب', قرأت: 'قراءة', قريت: 'قراءة', مشيت: 'المشي', جريت: 'الجري', ركضت: 'الجري', تمرنت: 'تمرين', درست: 'دراسة', حفظت: 'حفظ', نظفت: 'تنظيف', تصدقت: 'صدقة' }; let t = ` ${m[1] || ''} `, k: number | undefined; t = t.replace(new RegExp(`\\s(${NW}|كوبين|صفحتين|ساعتين|كوب|ساعة|نصف ساعة)(?:\\s(?:${UNIT}))?(?=\\s)`), (_, x: string) => { k = /ين$/.test(x) && !NUMS[x] ? 2 : x === 'نصف ساعة' ? 30 : word(x) ?? 1; return ' '; }).replace(/\s(?:من|مهمة|عادة)(?=\s)/g, ' ');
-    return { k: 'log', q: `${root[v] || ''} ${t}`.replace(/\s+/g, ' ').trim(), n: k }; }
-  const sure = /^\s*(?:أضف|اضف|ضيف|ضف|سجل|سجّل|ذكرني|ذكّرني|نبهني|نبّهني|فكرني|مهمة|مهمه|عندي|لازم|حط|اكتب|add|remind)/i.test(s), x = taskFrom(s, c); if (x.t.length < 2) return { k: 'none' };
+  if (/^(?:صليت|اديت|صلينا)$/.test(a)) { const p = prayerIn(s); if (p) return { k: 'pray', p }; }
+  let m = s.replace(/\sلل(?=ساع)/, ' إلى ال').match(/^(?:أجل|اجل|أجّل|اجّل|أجلي|اجلي|أخر|اخر|أخّر|انقل|انقلي|حوّل|حول|حولي|غير موعد|غيّر موعد|خلي)\s+(?:مهمة |مهمه |موعد )?(.+?)\s+(?:إلى|الى|لـ|ل|على|بدل)\s?(.+)$/); if (m) { const r = read(`x ${m[2].replace(/^(?:يوم|ال?ى)\s/, '')}`, cc), dd = /[\u0621-\u064a\d]/.test(m[2]) && read(`x ${m[2]}`, { ...cc, now: undefined }); if (dd && (dd.d || dd.at)) { const only = !!dd.at && !/غد|باجر|باچر|بكر|يوم|احد|أحد|اثنين|إثنين|ثلاثاء|اربعاء|أربعاء|خميس|جمعة|سبت|اسبوع|أسبوع|شهر|\//.test(m[2]); return { k: 'move', q: m[1], d: only ? undefined : r.d || dd.d, at: dd.soft ? undefined : dd.at }; } }
+  // عادة بالاسم، أو كلام يومي بكمية: «أمشي 8500 خطوة كل يوم»
+  const word = T.findIndex(x => /^(?:عاده|العاده)$/.test(x.n)); if (word >= 0 && word < 4 && T.length > word + 1) return { k: 'habit', ...habitFrom(T.slice(word + 1).map(x => x.w).join(' ').replace(/^(?:جديدة|جديده|اسمها|باسم)\s+/, ''), cc) };
+  const gw = T.findIndex(x => /^(?:هدف|هدفا|هدفي|الهدف)$/.test(x.n)); if (gw >= 0 && gw < 3 && T.length > gw + 1) return { k: 'goal', ...goalFrom(T.slice(gw).map(x => x.w).join(' ')) };
+  const x = taskFrom(s, c);
+  if (isBuy(x.t) || isBuy(s)) { const hard = !!x.at || !!x.d, xs = buyItems(x.t); if (xs.length) return { k: 'buy', xs, ...(hard ? { d: x.d, at: x.at } : {}) }; }
+  if (D) { const X = T.slice(1); let k: number | undefined, rest = ''; for (let i = 0; i < X.length; i++) { const u = quantity(X, i); if (u) { k = u.v; X.splice(i, u.j - i); break; } const v = number(X, i); if (v) { k = v.v; X.splice(i, v.j - i); break; } if (/^(?:كوب|ساعه|صفحه|كلاص)$/.test(X[i].n)) { k = X[i].n === 'ساعه' ? 60 : 1; X.splice(i, 1); break; } } rest = X.filter(y => !/^(?:من|مهمه|عاده|اليوم|كل|كلها|كله|هسه|توي)$/.test(y.n)).map(y => y.w).join(' '); return { k: 'log', q: `${D[1]} ${rest}`.replace(/\s+/g, ' ').trim(), n: k }; }
+  const h = read(s, cc, 'habit'); if (!/^(?:ذكرني|فكرني|نبهني|عندي|مهمه)$/.test(a) && ((h.qty && (h.rep === 'd' || h.days || h.per || (h.wd && h.wd.length > 1))) || (h.days && h.days < 7) || (h.wd && h.wd.length > 1))) return { k: 'habit', ...habitFrom(s, cc) };
+  if (x.t.length < 2) return { k: 'none' }; const sure = /^(?:اضف|اضيف|ضيف|ضيفلي|ضف|سجل|سجلي|ذكرني|فكرني|نبهني|مهمه|عندي|لازم|حط|حطلي|اكتب|اكتبلي|لا|اريد|بدي|ابي|ابغي|عايز|عاوز|ودي|سوي|سويلي|add|remind)$/.test(a);
   return { k: 'task', x, sure: sure || !!x.d || !!x.at };
 }
 /** «أضف كذا، وأيضاً ذكرني بكذا»: أكثر من طلب في جملة */
-export const split = (raw: string): string[] => raw.split(/\n|\s+(?:وأيضاً|وأيضا|وايضا|وكمان|وبعدين أضف|ثم أضف|ثم ذكرني)\s+/).map((x, i) => (i && !/^(?:أضف|ذكرني|اشتر)/.test(x) ? x : x)).map(x => x.trim()).filter(Boolean).slice(0, 6);
-export { parseBuy, dow };
+export const split = (raw: string): string[] => raw.split(/\n|\s+(?:وأيضاً|وأيضا|وايضا|وايضاً|أيضاً|وكمان|وكذلك|وبعدين أضف|وبعدين ضيف|ثم أضف|ثم ذكرني|وضيف|وذكرني(?!\s+قبل)|وذكّرني(?!\s+قبل))\s+/).map(x => x.trim()).filter(Boolean).slice(0, 8);
+export { nz, parseBuy, unitOf, dow };

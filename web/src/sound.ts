@@ -1,4 +1,4 @@
-/** أصوات نيسب: نغمات خشبية ناعمة تُولَّد على الجهاز، خافتة وقصيرة. تُطفأ من الإعدادات. */
+/** أصوات نَيْسَب: نغمات خشبية ناعمة تُولَّد على الجهاز، خافتة وقصيرة. تُطفأ من الإعدادات. */
 import { pref } from './store.ts';
 export type Snd = 'tap' | 'nav' | 'open' | 'close' | 'tick' | 'pop' | 'add' | 'done' | 'day' | 'rec' | 'recoff' | 'star' | 'err';
 let tape: MediaStreamAudioDestinationNode | null = null;
@@ -14,8 +14,15 @@ function air(at: number, v: number, a0: number, a1: number, len: number): void {
 // سلّم خماسي على ري: لا نغمتين فيه تتنافران
 const P5 = [293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784];
 export function play(s: Snd, i = 0): void {
-  if (pref().snd === false || document.hidden) return; const n = performance.now(); if ((s === 'tap' || s === 'nav') && n - last < 60) return; last = n; if (!dev()) return; void ax!.resume();
-  if (s === 'tap') note(P5[1], 0, 0.045, 0.09); else if (s === 'nav') note(P5[(i % 5) + 1], 0, 0.07, 0.2); else if (s === 'open') { air(0, 0.05, 500, 1500, 0.16); note(P5[3], 0.02, 0.035, 0.18); } else if (s === 'close') air(0, 0.04, 1300, 420, 0.14);
-  else if (s === 'tick') note(P5[4], 0, 0.05, 0.08); else if (s === 'pop') note(P5[6], 0, 0.08, 0.2); else if (s === 'add') { note(P5[2], 0, 0.09, 0.26); note(P5[4], 0.07, 0.09, 0.32); } else if (s === 'done') { note(P5[4], 0, 0.12, 0.34); note(P5[7], 0.085, 0.11, 0.55); }
-  else if (s === 'day') [2, 4, 5, 7].forEach((k, j) => note(P5[k], j * 0.1, 0.11, 0.8)); else if (s === 'star') { note(P5[7] * 1.5, 0, 0.05, 0.7); note(P5[7] * 2, 0.12, 0.035, 0.9); } else if (s === 'rec') { note(P5[3], 0, 0.1, 0.18); note(P5[6], 0.09, 0.1, 0.3); } else if (s === 'recoff') { note(P5[6], 0, 0.09, 0.18); note(P5[3], 0.09, 0.09, 0.3); } else note(P5[0] * 0.75, 0, 0.09, 0.22);
+  if (pref().snd === false || document.hidden) return; const n = performance.now(); if ((s === 'tap' || s === 'nav') && n - last < 60) return; last = n; if (!dev()) return; void ax!.resume(); ring_(s, i, 0);
+}
+/** أصوات القصة كلها دفعة واحدة، بلا انتظار تشغيلها */
+export async function mixdown(cues: Array<[number, Snd]>, dur: number): Promise<AudioBuffer | null> {
+  if (pref().snd === false || typeof OfflineAudioContext === 'undefined') return null; const keep = [ax, out] as const, o = new OfflineAudioContext(1, Math.ceil(48000 * dur), 48000); try { ax = o as unknown as AudioContext; out = o.createGain(); out.gain.value = 0.7; out.connect(o.destination); for (const [t, s] of cues) ring_(s, 0, t); } finally { [ax, out] = keep; } return o.startRendering();
+}
+function ring_(s: Snd, i: number, at: number): void {
+  const N_ = (f: number, t: number, v: number, l?: number): void => note(f, at + t, v, l), A_ = (t: number, v: number, a: number, b: number, l: number): void => air(at + t, v, a, b, l);
+  if (s === 'tap') N_(P5[1], 0, 0.045, 0.09); else if (s === 'nav') N_(P5[(i % 5) + 1], 0, 0.07, 0.2); else if (s === 'open') { A_(0, 0.05, 500, 1500, 0.16); N_(P5[3], 0.02, 0.035, 0.18); } else if (s === 'close') A_(0, 0.04, 1300, 420, 0.14);
+  else if (s === 'tick') N_(P5[4], 0, 0.05, 0.08); else if (s === 'pop') N_(P5[6], 0, 0.08, 0.2); else if (s === 'add') { N_(P5[2], 0, 0.09, 0.26); N_(P5[4], 0.07, 0.09, 0.32); } else if (s === 'done') { N_(P5[4], 0, 0.12, 0.34); N_(P5[7], 0.085, 0.11, 0.55); }
+  else if (s === 'day') [2, 4, 5, 7].forEach((k, j) => N_(P5[k], j * 0.1, 0.11, 0.8)); else if (s === 'star') { N_(P5[7] * 1.5, 0, 0.05, 0.7); N_(P5[7] * 2, 0.12, 0.035, 0.9); } else if (s === 'rec') { N_(P5[3], 0, 0.1, 0.18); N_(P5[6], 0.09, 0.1, 0.3); } else if (s === 'recoff') { N_(P5[6], 0, 0.09, 0.18); N_(P5[3], 0.09, 0.09, 0.3); } else N_(P5[0] * 0.75, 0, 0.09, 0.22);
 }

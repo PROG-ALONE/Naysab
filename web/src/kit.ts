@@ -11,7 +11,7 @@ export async function syncLicence(): Promise<string> { const r = await rpc<{ sta
 export function kitStart(get: () => Me | null, ask: (q: string) => void, go: (v: string) => void): void {
   me = get; const demo = isDemo();
   (window as unknown as Record<string, unknown>).SARH_APP = {
-    product: 'mihwer', name: 'نَيْسَب', accent: '#0f7480', get demo() { return isDemo(); },
+    ownPush: true, product: 'mihwer', name: 'نَيْسَب', accent: '#0f7480', get demo() { return isDemo(); },
     token: async () => { const s = (await sb?.auth.getSession())?.data.session; return s ? { token: s.access_token, key: import.meta.env.VITE_SUPABASE_KEY, name: me()?.name || '' } : null; },
     view: () => $('.sh-h h2')?.textContent || $('#nav [aria-current=page]')?.textContent?.trim() || L('المسار', 'Road'), ask, go,
     trial: () => { const m = me(); return m ? { plan: m.plan === 'paid' ? 'paid' : m.plan === 'stopped' ? 'stopped' : m.write ? 'trial' : 'ended', trial_end: m.plan === 'trial' ? m.until || undefined : undefined } : {}; },

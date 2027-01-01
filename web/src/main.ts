@@ -152,19 +152,27 @@ async function refresh(): Promise<void> { try { const m = await rpc<Me>('mh_me',
 addEventListener('mh-me', () => void refresh().then(() => { redraw(); void sync(); }));
 let entering = '';
 async function enter(uid: string, email: string): Promise<void> {
-  if (entering === uid) return; entering = uid; mail = email; let m: Me | null = null; try { m = await rpc<Me>('mh_me', { p_platform: platform(), p_installed: installed() }); } catch (e) { if ((e as { code?: string }).code === '42501') { entering = ''; await sb!.auth.signOut({ scope: 'local' }); return authView(); } try { m = JSON.parse(localStorage.getItem('mh_me') || 'null') as Me | null; } catch { /* */ } }
+  if (entering === uid) return; entering = uid; mail = email; let m: Me | null = known(uid); const quick = !!m; if (!m) try { m = await rpc<Me>('mh_me', { p_platform: platform(), p_installed: installed() }); } catch (e) { if ((e as { code?: string }).code === '42501') { entering = ''; await sb!.auth.signOut({ scope: 'local' }); return authView(); } try { m = JSON.parse(localStorage.getItem('mh_me') || 'null') as Me | null; } catch { /* */ } }
   if (m?.admin && localStorage.getItem('mh_as') !== 'app') { const { adminStart } = await import('./admin.ts'); return adminStart(); }
-  if (m) try { localStorage.setItem('mh_me', JSON.stringify(m)); } catch { /* */ } me = m; setVapid(m?.vapid || null); open(uid, m ? m.write : true); const first = !pref().city; if (first) await Promise.race([sync(), new Promise(r => setTimeout(r, 6000))]); else void sync(); booted = true; startApp(); kitStart(() => me, q => chat(false, q), () => {}); void sendSchedule();
+  if (m) try { localStorage.setItem('mh_me', JSON.stringify(m)); localStorage.setItem('mh_uid', uid); } catch { /* */ } me = m; setVapid(m?.vapid || null); open(uid, m ? m.write : true); const first = !pref().city; if (first) await Promise.race([sync(), new Promise(r => setTimeout(r, quick ? 800 : 5000))]); else void sync(); booted = true; startApp(); kitStart(() => me, q => chat(false, q), () => {}); void sendSchedule();
+  if (quick) void verify(uid);
+}
+/** فتح فوري لمن دخل من قبل على هذا الجهاز: آخر حالة معروفة له، ثم نسأل الخادم خلف الشاشة وجوابه هو الذي يبقى */
+function known(uid: string): Me | null { try { return localStorage.getItem('mh_uid') === uid ? JSON.parse(localStorage.getItem('mh_me') || 'null') as Me | null : null; } catch { return null; } }
+function stored(): { id: string; email: string } | null { try { const v = JSON.parse(localStorage.getItem('mh_auth') || 'null'); return v?.refresh_token && v.user?.id ? { id: v.user.id, email: v.user.email || '' } : null; } catch { return null; } }
+async function verify(uid: string): Promise<void> {
+  const s = await session(); if (!s || s.id !== uid) { localStorage.removeItem('mh_uid'); await sb!.auth.signOut({ scope: 'local' }).catch(() => {}); return location.replace('/'); }
+  const was = JSON.stringify(me); await refresh(); if (me?.admin && localStorage.getItem('mh_as') !== 'app') return location.reload(); if (JSON.stringify(me) !== was) redraw();
 }
 /** الجلسة تُجدَّد كل ساعة. شبكة ضعيفة لحظة الفتح كانت تُحسب خروجاً، فنعيد المحاولة ثم نفتح بالجلسة المحفوظة ويكمل التجديد في الخلفية. */
 async function session(): Promise<{ id: string; email: string } | null> {
   for (let i = 0; i < 3; i++) { const { data, error } = await sb!.auth.getSession(); if (!error) return data.session ? { id: data.session.user.id, email: data.session.user.email || '' } : null; const st = (error as { status?: number }).status || 0; if (st >= 400 && st < 500 && st !== 408 && st !== 429) return null; if (i < 2) await new Promise(r => setTimeout(r, 400 + i * 900)); }
-  try { const v = JSON.parse(localStorage.getItem('mh_auth') || 'null'); return v?.refresh_token && v.user?.id ? { id: v.user.id, email: v.user.email || '' } : null; } catch { return null; }
+  return stored();
 }
 async function boot(): Promise<void> {
   if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (location.hash === '#demo') { openDemo(demoSeed()); booted = true; history.replaceState(null, '', '/'); startApp(); return kitStart(() => null, q => { closeAll(); chat(false, q); }, v => { closeAll(); document.dispatchEvent(new CustomEvent('ny-go', { detail: v })); }); }
-  if (!sb) return authView(); const gb = await googleBack(); const was = await session(); if (was) await enter(was.id, was.email); else authView();
+  if (!sb) return authView(); const gb = await googleBack(); const q = stored(), was = q && known(q.id) ? q : await session(); if (was) await enter(was.id, was.email); else authView();
   sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && s) setTimeout(() => void enter(s.user.id, s.user.email || ''), 0); if (ev === 'SIGNED_OUT' && booted && !isDemo()) location.replace('/'); });
   if (gb) err(gb);
   if (new URLSearchParams(location.search).has('error')) { history.replaceState(null, '', '/'); err(L('لم يكتمل الدخول. حاول ثانية.', 'Sign-in did not finish. Try again.')); }

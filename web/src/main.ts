@@ -16,6 +16,7 @@ import { daySheet, pickGoal, setMon, startTopic, topicSheet, visionHTML } from '
 import { goalNew, goalPad, goalSlide, goalView } from './goals.ts';
 import { chat } from './chat.ts';
 import { sarhLink } from './sarh.ts';
+import { kitStart } from './kit.ts';
 import { addShared, cheer, circleSet, invite, joinSheet, newCircle, onTogether, setNick, takeHabit } from './together.ts';
 import { moodSheet, repSpan, repStep, setRep, type Rep } from './report.ts';
 import { habitScore, habitsOn } from './day.ts';
@@ -153,12 +154,17 @@ let entering = '';
 async function enter(uid: string, email: string): Promise<void> {
   if (entering === uid) return; entering = uid; mail = email; let m: Me | null = null; try { m = await rpc<Me>('mh_me', { p_platform: platform(), p_installed: installed() }); } catch (e) { if ((e as { code?: string }).code === '42501') { entering = ''; await sb!.auth.signOut({ scope: 'local' }); return authView(); } try { m = JSON.parse(localStorage.getItem('mh_me') || 'null') as Me | null; } catch { /* */ } }
   if (m?.admin && localStorage.getItem('mh_as') !== 'app') { const { adminStart } = await import('./admin.ts'); return adminStart(); }
-  if (m) try { localStorage.setItem('mh_me', JSON.stringify(m)); } catch { /* */ } me = m; setVapid(m?.vapid || null); open(uid, m ? m.write : true); const first = !pref().city; if (first) await Promise.race([sync(), new Promise(r => setTimeout(r, 6000))]); else void sync(); booted = true; startApp(); void sendSchedule();
+  if (m) try { localStorage.setItem('mh_me', JSON.stringify(m)); } catch { /* */ } me = m; setVapid(m?.vapid || null); open(uid, m ? m.write : true); const first = !pref().city; if (first) await Promise.race([sync(), new Promise(r => setTimeout(r, 6000))]); else void sync(); booted = true; startApp(); kitStart(() => me, q => chat(false, q), () => {}); void sendSchedule();
+}
+/** الجلسة تُجدَّد كل ساعة. شبكة ضعيفة لحظة الفتح كانت تُحسب خروجاً، فنعيد المحاولة ثم نفتح بالجلسة المحفوظة ويكمل التجديد في الخلفية. */
+async function session(): Promise<{ id: string; email: string } | null> {
+  for (let i = 0; i < 3; i++) { const { data, error } = await sb!.auth.getSession(); if (!error) return data.session ? { id: data.session.user.id, email: data.session.user.email || '' } : null; const st = (error as { status?: number }).status || 0; if (st >= 400 && st < 500 && st !== 408 && st !== 429) return null; if (i < 2) await new Promise(r => setTimeout(r, 400 + i * 900)); }
+  try { const v = JSON.parse(localStorage.getItem('mh_auth') || 'null'); return v?.refresh_token && v.user?.id ? { id: v.user.id, email: v.user.email || '' } : null; } catch { return null; }
 }
 async function boot(): Promise<void> {
   if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js').catch(() => {});
-  if (location.hash === '#demo') { openDemo(demoSeed()); booted = true; history.replaceState(null, '', '/'); return startApp(); }
-  if (!sb) return authView(); const gb = await googleBack(); const { data } = await sb.auth.getSession(); if (data.session) await enter(data.session.user.id, data.session.user.email || ''); else authView();
+  if (location.hash === '#demo') { openDemo(demoSeed()); booted = true; history.replaceState(null, '', '/'); startApp(); return kitStart(() => null, q => { closeAll(); chat(false, q); }, v => { closeAll(); document.dispatchEvent(new CustomEvent('ny-go', { detail: v })); }); }
+  if (!sb) return authView(); const gb = await googleBack(); const was = await session(); if (was) await enter(was.id, was.email); else authView();
   sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && s) setTimeout(() => void enter(s.user.id, s.user.email || ''), 0); if (ev === 'SIGNED_OUT' && booted && !isDemo()) location.replace('/'); });
   if (gb) err(gb);
   if (new URLSearchParams(location.search).has('error')) { history.replaceState(null, '', '/'); err(L('لم يكتمل الدخول. حاول ثانية.', 'Sign-in did not finish. Try again.')); }

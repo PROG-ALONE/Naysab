@@ -22,6 +22,8 @@ export interface Sheet { el: HTMLElement; close: () => void; render: (h: string)
 const stack: Array<Sheet & { from: Element | null }> = [];
 /** زر الرجوع في الهاتف يغلق اللوحة أو يرجع خطوة داخلها، ولا يخرجك من التطبيق */
 let guard = false, mute = false;
+/** الرجوع في السجل يعيد المتصفح إلى تمرير قديم، فيبعد الطريق عن الآن بعد إغلاق أي نافذة */
+if (typeof history !== 'undefined') history.scrollRestoration = 'manual';
 const hold_ = (): void => { if (!guard) { guard = true; history.pushState({ sh: 1 }, ''); } };
 const free_ = (): void => { setTimeout(() => { if (guard && !stack.length) { guard = false; if ((history.state as { sh?: number } | null)?.sh) { mute = true; history.back(); } } }, 30); };
 if (typeof window !== 'undefined') addEventListener('popstate', () => { if (mute) { mute = false; return; } const s = stack[stack.length - 1]; if (!s) { guard = false; return; } guard = false; if (!s.el.classList.contains('must')) s.back(); if (stack.length) hold_(); });

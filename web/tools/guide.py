@@ -47,7 +47,7 @@ with P() as p:
     def scroll(to,s):
         a=g.evaluate('scrollY'); k=int(s*FPS)
         for i in range(1,k+1): e=i/k; e=e*e*(3-2*e); g.evaluate(f'scrollTo(0,{a+(to-a)*e})'); fr()
-    g.clock.install(time=f'{START}T15:05:00+03:00'); g.goto(U); g.wait_for_timeout(1500); g.evaluate(JS); g.clock.run_for(800); g.wait_for_timeout(500)
+    g.clock.install(time=f'{START}T{"09:20" if LOGIN else "15:05"}:00+03:00'); g.goto(U); g.wait_for_timeout(1500); g.evaluate(JS); g.clock.run_for(800); g.wait_for_timeout(500)
     if LOGIN:
         def code(): tap('[type=submit]',hold=.1); g.wait_for_selector('[name=c]')
         cap(L('اكتب بريدك، ثم أرسل رمز الدخول','Type your email, then send the code')); wait(1.6); tap('[name=m]'); typ('[name=m]',MAIL); fr(5); code()
@@ -59,7 +59,15 @@ with P() as p:
         cap(L('تفتح صفحة Google نفسها، فاختر حسابك هناك','Google opens its own page. Choose your account there'))
         g.evaluate("""t=>{const d=document.createElement('div');d.id='mb';d.style.cssText='position:fixed;z-index:9000;inset:0;background:#eef2f3;color:#1c2730;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:30px';d.innerHTML='<svg width="150" height="150" viewBox="0 0 48 48" fill="none" stroke="#1f7f86" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="21" fill="#fff"/><circle cx="24" cy="19" r="6"/><path d="M13 36c1.500-6 6-8.500 11-8.500S33.500 30 35 36"/></svg><small style="color:#5b6b78">'+t[0]+'</small><b style="font-size:21px">'+t[1]+'</b>';document.body.append(d)}""",L(['رسم توضيحي','اختر حسابك، ثم «متابعة»'],['Illustration','Choose your account, then continue'])); wait(2.8)
         g.evaluate("document.querySelector('#mb').style.zIndex=9000"); g.fill('[name=m]','x'+MAIL); g.evaluate("document.querySelector('.au form [type=submit]').click()"); g.wait_for_selector('[name=c]',state='attached'); g.fill('[name=c]','123456',force=True); g.evaluate("document.querySelector('.au form [type=submit]').click()"); g.wait_for_selector('.sh',timeout=20000,state='attached'); g.wait_for_timeout(600); g.evaluate("document.querySelector('#mb')?.remove()"); snd('done')
-        cap(L('وصلت. هذا أول يومك على الطريق','You are in. Day one on your road')); wait(2.6); ff.stdin.close(); ff.wait(); print('لقطات',n,'مدة',n/FPS)
+        cap(L('وصلت. هذا أول يومك على الطريق','You are in. Day one on your road')); wait(1.6); hide()
+        for k in ('who','next','done'): g.wait_for_selector(f'.sh [data-a={k}]'); g.evaluate(f"document.querySelector('.sh [data-a={k}]').click()"); g.clock.run_for(600); g.wait_for_timeout(500)
+        g.clock.run_for(1500); g.wait_for_timeout(1200); g.evaluate("document.querySelector('#coach')?.remove()"); wait(2.6)
+        cap(L('للإضافة: اضغط رفيق مطولاً','To add: press and hold Rafiq')); x,y=at('#fab'); move(x,y); wait(.5); fg(.75); g.mouse.move(x,y); g.mouse.down(); fr(16); g.mouse.up(); snd('open'); fg(1); wait(1.6)
+        cap(L('اختر ما تضيفه: اضغط اسمه لتكتب، أو الميكروفون لتتكلم','Pick what to add: its name to type, the mic to speak')); wait(1.8); tap('#hold [data-a=h-text][data-v=task]',s='pop',hold=.6)
+        cap(L('اكتب كما تتكلم، فيعرف اليوم والوقت','Write the way you speak. It reads the day and time')); tap('#ci2'); typ('#ci2',L('مراجعة الدرس اليوم 9 مساء','review the lesson today at 9 pm')); wait(1.4); tap('.sh [data-a=c-ok], .sh [data-a=ok]',s='add',hold=.9); hide(); g.keyboard.press('Escape'); snd('close'); g.wait_for_timeout(500); g.clock.run_for(1500); g.wait_for_timeout(700); g.locator('.sh.must').count() and (g.screenshot(path='/tmp/must.png'),g.evaluate("[...document.querySelectorAll('.sh.must button')].pop().click()"),g.clock.run_for(900),g.wait_for_timeout(700)); wait(.3); tap('#nav [data-v=tasks]',s='nav',hold=.05); g.wait_for_timeout(700)
+        if g.locator('.sh.must').count(): g.screenshot(path='/tmp/must.png'); g.evaluate("[...document.querySelectorAll('.sh.must button')].pop().click()"); g.clock.run_for(900); g.wait_for_timeout(900)
+        hide()
+        cap(L('صارت في مهامك وعلى طريق يومك','Now it is in your tasks and on your road')); wait(2.6); ff.stdin.close(); ff.wait(); print('لقطات',n,'مدة',n/FPS)
     else:
         cap(L('افتح نيسب واكتب بريدك، ولا كلمة سر تحفظها','Open Naysab and type your email. No password')); wait(1.2); tap('[name=m]'); typ('[name=m]',MAIL); tap('[type=submit]',hold=.1); g.wait_for_selector('[name=c]'); cap(L('اكتب الرمز الذي وصلك في الرسالة','Enter the code from your inbox')); wait(1); typ('[name=c]','123456'); tap('[type=submit]',s='add',hold=.1); g.wait_for_selector('.sh h2'); g.wait_for_timeout(700); g.evaluate("document.querySelector('#fg')||0"); 
         cap(L('اختر من يمشي في مسارك: عمره ولباسه','Choose who walks your road')); wait(1.4); tap('#wa'); typ('#wa','28'); g.press('#wa','Tab'); fr(4); tap('.sh [data-a=w-f][data-v=b]',s='pop',hold=.9); g.wait_for_timeout(300); wait(.8); tap('.sh [data-a=who]',hold=.4)

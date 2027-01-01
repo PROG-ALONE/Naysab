@@ -17,6 +17,8 @@
 تختار المدة والأقسام، وتحفظها صوراً أو ملف PDF بألوان نمطك.
 
 <img src="docs/naysab/08-reports.webp" alt="بطاقات التقرير: الملخص والأيام والعادات والعبادة" width="100%">
+<img src="docs/naysab/09-compare.webp" alt="مقارنة المدد والتوقع" width="100%">
+<img src="docs/naysab/10-stages.webp" alt="مراحل التحدي والمهام" width="100%">
 <img src="docs/naysab/06-people.webp" alt="صفحة الشخص في الصدارة، وقسم أهلي" width="100%">
 <img src="docs/naysab/07-styles.webp" alt="الأنماط والشخصيات" width="100%">
 

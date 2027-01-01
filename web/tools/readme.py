@@ -11,7 +11,7 @@ with P() as p:
     def esc(g):
         while g.locator('.sh').count(): g.keyboard.press('Escape'); g.wait_for_timeout(450)
     g=page(True); s(g,'road'); g=page(True,'2026-12-26T18:50:00+03:00'); s(g,'night')
-    g=page(); tab(g,'tasks'); s(g,'tasks'); g.click('[data-a=t-new] >> nth=0'); g.wait_for_timeout(500); g.fill('#ci2','اتصل بالطبيب باجر خمسة ونص العصر عاجل'); s(g,'compose'); esc(g); g.click('#fab',button='right'); s(g,'hold'); g.keyboard.press('Escape')
+    g=page(); tab(g,'tasks'); s(g,'tasks'); g.click('#fab',button='right'); g.click('#hold [data-a=h-text][data-v=task]'); g.wait_for_timeout(500); g.fill('#ci2','اتصل بالطبيب باجر خمسة ونص العصر عاجل'); s(g,'compose'); esc(g); g.click('#fab',button='right'); s(g,'hold'); g.keyboard.press('Escape')
     tab(g,'habits'); s(g,'habits'); tab(g,'vision'); s(g,'vision'); g.evaluate("document.querySelector('.gm1').scrollIntoView({block:'start'});scrollBy(0,-84)"); s(g,'month')
     tab(g,'board'); s(g,'board'); g.click('[data-a=bt][data-v=fam]'); s(g,'family'); g.click('[data-a=bt][data-v=board]'); g.wait_for_timeout(300); g.evaluate("document.querySelector('[data-a=bd-p]').click()"); g.wait_for_timeout(900); s(g,'profile'); esc(g)
     g.click('#fab'); g.wait_for_timeout(500)
@@ -19,7 +19,7 @@ with P() as p:
     g.evaluate("(()=>{const l=document.querySelector('.chat-l'),m=l.lastElementChild;l.scrollTop=m.offsetTop-l.offsetTop-130})()"); s(g,'rafiq'); esc(g)
     g.evaluate("import('/src/lab.ts').then(m=>m.lab())"); g.wait_for_timeout(2500); s(g,'lab')
     for i,k in enumerate(('cover','days','habits','pray')): open(f'{T}/c-{k}.png','wb').write(base64.b64decode(g.evaluate(f"document.querySelector('[data-card={k}]').toDataURL('image/png')").split(',')[1]))
-    esc(g); g.click('[data-a=settings]'); g.wait_for_timeout(500); g.click('.sh [data-a=sec][data-v=look]'); s(g,'styles'); esc(g); g.evaluate("import('/src/who.ts').then(m=>m.whoSheet(()=>{}))"); g.wait_for_timeout(5000); s(g,'who')
+    esc(g); g.evaluate("import('/src/lab.ts').then(m=>m.lab(undefined,'cmp'))"); g.wait_for_timeout(900); s(g,'cmp'); g.evaluate("document.querySelector('.frc').scrollIntoView({block:'center'})"); s(g,'fore'); esc(g); tab(g,'board'); g.click('[data-a=bt][data-v=chal]'); g.wait_for_timeout(300); g.click('[data-a=ch-pick]'); g.wait_for_timeout(400); g.click('.chp [data-v=raw]'); g.wait_for_timeout(4200); s(g,'stage'); g.click('[data-a=settings]'); g.wait_for_timeout(500); g.click('.sh [data-a=sec][data-v=look]'); s(g,'styles'); esc(g); g.evaluate("import('/src/who.ts').then(m=>m.whoSheet(()=>{}))"); g.wait_for_timeout(5000); s(g,'who')
     img=lambda n:'data:image/png;base64,'+base64.b64encode(open(f'{T}/{n}.png','rb').read()).decode()
     font=open([os.path.join(r,f) for r,_,fs in os.walk('node_modules/@fontsource-variable/readex-pro') for f in fs if 'arabic-wght' in f and f.endswith('woff2')][0],'rb').read()
     def card(n,title,text,shots,W=1600,H=1000,bg='#0f5f6c,#06212b'):
@@ -30,6 +30,8 @@ with P() as p:
     card('03-add','تعرف أين يذهب ما تضيفه','ضغطة مطولة على رفيق: مهمة أو عادة أو هدف أو مشتريات أو اشتراك أو يومياتك، بالصوت أو بالكتابة.',['hold','habits'],bg='#5b4312,#1a1408')
     card('04-vision','هدف السنة، يوماً بعد يوم','لكل شهر أقسام تحددها أنت، ولكل يوم مهامه. كل يوم تنجز فيه يضيء باسم ما أنجزت، ثم يصير فيديو.',['vision','month'],bg='#1f3a5f,#0b1526')
     card('05-rafiq','اسأل رفيق','ماذا بقي لي؟ هل أنجزتها؟ ماذا فعلت في شهر 11؟ يجيب من بياناتك على جهازك، ببطاقة تُقرأ بنظرة.',['rafiq','lab'],bg='#134e5e,#0a1f2e')
-    card('06-people','معاً','صدارة بلا بريد ولا تفاصيل خاصة، وصفحة لا تعرض إلا ما سمحت به. ومع أهلك تختار القسم الذي يراه كل واحد.',['profile','family'],bg='#4a2f55,#1a1022')
+    card('06-people','معاً','الكل في الصدارة باسم مستعار ونقاطه فقط، ولا يظهر أكثر إلا بإذنك. أعجبك مسار أحد؟ خذه كله أو محطة منه.',['profile','family'],bg='#4a2f55,#1a1022')
     card('07-styles','على ذوقك','ثمانية أنماط هادئة، فاتحة وداكنة، واثنتا عشرة شخصية تمشي طريقك.',['styles','who'],bg='#3c4a3a,#131a13')
+    card('09-compare','قارن، واعرف إلى أين تمضي','يوم بيوم وشهر بشهر وسنة بسنة، مع قراءة لما تغيّر وتوقع لأربعة أسابيع من أسابيعك الماضية.',['cmp','fore'],bg='#3a3f8f,#14163a')
+    card('10-stages','من الصلوات الخمس إلى يوم كامل','عشر مراحل تبدأ من حيث أنت. والمهام بالسحب، وخطواتها داخل البطاقة.',['stage','tasks'],bg='#134e5e,#0a1f2e')
     subprocess.run(['montage']+[f'{T}/c-{k}.png' for k in('pray','habits','days','cover')]+['-tile','4x1','-geometry','540x675+14+14','-background','none',f'{T}/r.png'],check=True); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'{T}/r.png','-q:v','84',f'{O}/08-reports.webp'],check=True)

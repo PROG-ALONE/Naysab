@@ -57,6 +57,7 @@ form{display:grid;gap:16px}label{display:grid;gap:6px;font-weight:600}label smal
   function mount() {
     const top = [...document.querySelectorAll("dialog[open]")].pop() || document.body; // داخل النافذة المفتوحة، وإلا لا تُلمس
     if (!host) { host = h("div", { id: "sarh-kit" }); root = host.attachShadow({ mode: "open" }); root.append(h("style", { text: CSS })); host.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") close(); }); }
+    for (const [k, v] of Object.entries({ position: 'fixed', inset: '0', 'z-index': '2147483000', visibility: 'visible', display: 'block', 'pointer-events': 'none', transform: 'none', opacity: '1' })) host.style.setProperty(k, v, 'important'); // التطبيق قد يخفي ما لا يعرفه
     if (host.parentNode !== top) top.append(host);
     host.style.setProperty("--sarh-accent", A().accent || "#24408e"); host.style.setProperty("--sarh-font", getComputedStyle(document.body).fontFamily);
     const m = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)?.map(Number) || [255, 255, 255, 0]; const dark = (m[3] === undefined || m[3] > 0) ? (m[0] * .3 + m[1] * .59 + m[2] * .11) < 110 : matchMedia("(prefers-color-scheme:dark)").matches; host.toggleAttribute("dark", dark);

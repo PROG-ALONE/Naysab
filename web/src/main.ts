@@ -17,6 +17,7 @@ import { daySheet, pickGoal, setMon, startTopic, topicSheet, visionHTML } from '
 import { goalNew, goalPad, goalSlide, goalView } from './goals.ts';
 import { chat } from './chat.ts';
 import { sarhLink } from './sarh.ts';
+import { kitStart } from './kit.ts';
 import { addShared, cheer, circleSet, invite, joinSheet, newCircle, onTogether, setNick, takeHabit } from './together.ts';
 import { moodSheet, repSpan, repStep, setRep, type Rep } from './report.ts';
 import { habitScore, habitsOn } from './day.ts';
@@ -102,7 +103,7 @@ function openHold(): void { if ($('#hold')) return; held = true; play('open'); t
 function holdFab(): void { const f = $('#fab')!; let t = 0; f.addEventListener('pointerdown', () => { held = false; clearTimeout(t); t = window.setTimeout(openHold, 420); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) f.addEventListener(k, () => clearTimeout(t)); f.addEventListener('contextmenu', e => { e.preventDefault(); openHold(); }); f.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ContextMenu') { e.preventDefault(); openHold(); } }); }
 document.addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#hold,#fab')) closeHold(); }); addEventListener('keydown', e => { if (e.key === 'Escape' && $('#hold')) { closeHold(); $('#fab')?.focus(); } });
 const write = (k: Into = hereKind()): void => { if (k === 'habit') habitNew(); else if (k === 'goal') goalNew(S.tab === 'vision' ? S.year : +today().slice(0, 4)); else if (k === 'sub') subSheet(null); else if (k === 'buy') { S.rtab = 'buy'; go('remind'); $<HTMLInputElement>('.quick input')?.focus(); } else if (k === 'day') moodSheet(today()); else compose(S.tab === 'path' || S.tab === 'tasks' ? (S.day < today() ? today() : S.day) : today()); };
-function startApp(): void { closeAll(); document.body.classList.remove('gate'); setWeekStart(pref().ws ?? 6); const h = location.hash.slice(1); if (h === 'remind' || TABS.some(t => t[0] === h)) S.tab = h as Tab; if (S.tab === 'board') { void loadBoard(); void loadFamily(); } shell(); go(S.tab); forget(); watchStars(+today().slice(0, 4)); if (!isDemo() && !pref().city && !habits(true).length && !habits().length && canWrite()) welcome(); else if (!sarhLink(() => void refresh())) { pendingJoin(); if (!isDemo() && !sheetOpen() && canWrite() && !doHash() && !askNow() && !news() && !riseNews()) void askPush(); } setNick(me?.name || ''); }
+function startApp(): void { closeAll(); document.body.classList.remove('gate'); setWeekStart(pref().ws ?? 6); const h = location.hash.slice(1); if (h === 'remind' || TABS.some(t => t[0] === h)) S.tab = h as Tab; if (S.tab === 'board') { void loadBoard(); void loadFamily(); } shell(); go(S.tab); forget(); watchStars(+today().slice(0, 4)); if (!isDemo() && !pref().city && !habits(true).length && !habits().length && canWrite()) welcome(); else if (!sarhLink(() => void refresh())) { pendingJoin(); if (!isDemo() && !sheetOpen() && canWrite() && !doHash() && !askNow() && !news() && !riseNews()) void askPush(); } setNick(me?.name || ''); sarhKit(); }
 
 /* ---------- أول مرة ---------- */
 function welcome(): void {
@@ -163,9 +164,11 @@ async function refresh(): Promise<void> { try { const m = await rpc<Me>('mh_me',
 addEventListener('mh-me', () => void refresh().then(() => { redraw(); void sync(); }));
 let entering = '';
 /** انتهت المدة: شاشة واحدة تطلب الرمز، وكل شيء محفوظ خلفها */
-function stop(): void { if (!me || document.body.classList.contains('gate')) return; const m = me; booted = false; showScene(null); let quiet = false; const back = (): void => void rpc<Me>('mh_me', { p_platform: platform(), p_installed: installed() }).then(async x => { me = x; setMe(x); if (!x.write) { if (!quiet) toast(L('لم يُفعّل الحساب بعد', 'Not activated yet')); $('.gt')?.classList.remove('open'); return; } clearInterval(poll); setWrite(true); setVapid(x.vapid); try { localStorage.setItem('mh_me', JSON.stringify(x)); } catch { /* */ } await Promise.race([sync(), new Promise(r => setTimeout(r, 5000))]); booted = true; startApp(); void sendSchedule(); }).catch(() => toast(L('تعذّر الاتصال. تحقق من الإنترنت.', 'Connection failed.'))).finally(() => { quiet = false; }); gate(m, back);
+function stop(): void { if (!me || document.body.classList.contains('gate')) return; const m = me; booted = false; showScene(null); sarhKit(); let quiet = false; const back = (): void => void rpc<Me>('mh_me', { p_platform: platform(), p_installed: installed() }).then(async x => { me = x; setMe(x); if (!x.write) { if (!quiet) toast(L('لم يُفعّل الحساب بعد', 'Not activated yet')); $('.gt')?.classList.remove('open'); return; } clearInterval(poll); setWrite(true); setVapid(x.vapid); try { localStorage.setItem('mh_me', JSON.stringify(x)); } catch { /* */ } await Promise.race([sync(), new Promise(r => setTimeout(r, 5000))]); booted = true; startApp(); void sendSchedule(); }).catch(() => toast(L('تعذّر الاتصال. تحقق من الإنترنت.', 'Connection failed.'))).finally(() => { quiet = false; }); gate(m, back);
   // فعّله الأدمن أو صَرح من بعيد: يُفتح وحده بلا ضغطة
   const poll = setInterval(() => { if (!document.body.classList.contains('gate')) return clearInterval(poll); if (!document.hidden && navigator.onLine) { quiet = true; back(); } }, 20000); }
+/** عدّة صَرح: تفعيل مباشر من صَرح، وعرض التطبيق داخل موقعه. تأتي بعد الشاشة الأولى */
+const sarhKit = (): void => void setTimeout(() => kitStart(() => (isDemo() ? null : me), q => { closeAll(); void chat(false, q); }, v => { closeAll(); document.dispatchEvent(new CustomEvent('ny-go', { detail: v })); }), 1500);
 /** ما وصلك وأنت غائب: نقاط على رأيك، ومن أخذ من مسارك */
 let heardAt = '';
 function heard(m: Me): void {

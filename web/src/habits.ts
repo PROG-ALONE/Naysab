@@ -5,7 +5,7 @@ import { habitAdd, habitFull, habitPad, habitQuick, habitReset, habitSet, habitS
 import { habits, habitScore, habitsOn, type HB, suggest } from './day.ts';
 import { alive, amount, away, due, flex, met, over, ratio, runs, stats } from './habit.ts';
 import { COLORS, colorSheet } from './palette.ts';
-import { moodCard, moodOf, reportHTML } from './report.ts';
+import { moodCard, moodOf } from './report.ts';
 import { goalsWithNumber } from './goals.ts';
 import { best } from './assist.ts';
 import { add, clamp, count, dayShort, daysG, diff, esc, L, longDay, monthDays, monthName, near, num, t12, today, uid, week, weekStart, ym } from './util.ts';
@@ -34,9 +34,8 @@ export function habitBar({ id, d: h }: HB, d: string): string {
 export type HTab = 'today' | 'stats' | 'grid';
 export function habitsHTML(d: string, tab: HTab, range: string): string {
   const H = habits(), t = today();
-  const mood = moodOf(d), head = `<header class="top"><div class="top-r"><h1>${L('العادات', 'Habits')}</h1><button type="button" class="rb sm md" data-a="mood" data-v="${d}" aria-label="${L('مزاج اليوم', 'Mood')} ${mood}">${mood || ic('smile')}</button><button type="button" class="rb sm" data-a="h-order" aria-label="${L('إدارة العادات', 'Manage habits')}">${ic('order')}</button></div><div class="seg sm" role="group">${([['today', L('اليوم', 'Today')], ['stats', L('إحصاءاتي', 'Stats')], ['grid', L('التقرير', 'Report')]] as const).map(([k, x]) => `<button type="button" data-a="htab" data-v="${k}" aria-pressed="${k === tab}">${x}</button>`).join('')}</div></header>`;
+  const mood = moodOf(d), head = `<header class="top"><div class="top-r"><h1>${L('العادات', 'Habits')}</h1><button type="button" class="rb sm md" data-a="mood" data-v="${d}" aria-label="${L('مزاج اليوم', 'Mood')} ${mood}">${mood || ic('smile')}</button><button type="button" class="rb sm" data-a="h-order" aria-label="${L('إدارة العادات', 'Manage habits')}">${ic('order')}</button></div></header>`; void tab;
   if (!H.length) return `${head}<div class="empty">${art()}<b>${L('لا عادات بعد', 'No habits yet')}</b><p>${L('اختر عادة جاهزة، أو اصنع عادتك بهدف وأيام وتذكير.', 'Pick a ready habit or build your own with a goal, days and reminders.')}</p><button type="button" class="btn" data-a="h-new">${L('أضف أول عادة', 'Add your first habit')}</button></div>`;
-  if (tab === 'stats') return head + overall(d); if (tab === 'grid') return head + reportHTML(d);
   const gs = groups(); if (range.startsWith('g:') && !gs.includes(range.slice(2))) range = 'any';
   let xs = habitsOn(d); if (range !== 'any') xs = xs.filter(h => (range.startsWith('g:') ? h.d.g === range.slice(2) : h.d.range === range)); const fin = (h: HB): boolean => met(h.d, reader(h.id), d) || !!log(h.id, d)?.skip; if (!pref().keep) xs = [...xs.filter(h => !fin(h)), ...xs.filter(fin)];
   const left = xs.filter(h => !fin(h)).length;
@@ -64,6 +63,7 @@ let oy = +today().slice(0, 4), om = +today().slice(5, 7) - 1;
 /** يفتح الإحصاءات على شهر اليوم المختار: التطبيق قد يبقى مفتوحاً أشهراً */
 export const setMonth = (d: string): void => { oy = +d.slice(0, 4); om = +d.slice(5, 7) - 1; };
 export const shiftMonth = (n: number): void => { const t = oy * 12 + om + n; oy = Math.floor(t / 12); om = t % 12; };
+export const habitStats = (d: string): string => overall(d);
 function overall(d: string): string {
   const H = habits(), t = today(), n = monthDays(oy, om); let s = 0, c = 0, perfect = 0, done = 0; for (let i = 1; i <= n; i++) { const x = ym(oy, om, i); if (x > t) break; const v = habitScore(x); if (v !== null) { c++; s += v; if (v === 1) perfect++; } done += H.filter(h => alive(h.d, x) && !!log(h.id, x) && met(h.d, reader(h.id), x)).length; }
   const best = Math.max(0, ...H.map(h => stats(h.d, reader(h.id)).best)), rate = c ? s / c : 0, td = H.map(h => ({ h, l: log(h.id, t) })).filter(x => x.l && !x.l.skip && met(x.h.d, reader(x.h.id), t)).sort((a, b) => (b.l!.at || 0) - (a.l!.at || 0));

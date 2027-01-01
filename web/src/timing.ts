@@ -1,0 +1,36 @@
+/** الوقت: ما أُنجز في موعده وما تأخر ولماذا، وساعاتك الأفضل، واقتراح لترتيب يومك. */
+import { all, log, memo, patch, reader } from './store.ts';
+import { habits, lateBy, SLACK, tasks, tasksOn } from './day.ts';
+import { met } from './habit.ts';
+import { add, count, esc, fromMins, hm, L, mins, minsN, num, t12, today } from './util.ts';
+import { ic, ring } from './ui.ts';
+import { whyName, WHY } from './late.ts';
+export interface Tip { id: string; t: string; e: string; from: string; to: string; n: number }
+export interface Timing { n: number; ok: number; late: number; avg: number; why: Array<[string, number]>; hour: number[]; best: number[]; part: Array<{ n: number; ok: number }>; worst: Array<{ t: string; n: number; avg: number }>; tips: Tip[]; missed: number }
+const partOf = (m: number): number => (m < 300 || m >= 1080 ? 3 : m < 720 ? 0 : m < 930 ? 1 : 2);
+const med = (x: number[]): number => { const s = [...x].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+export function timing(a: string, b: string): Timing {
+  return memo(`tim:${a}:${b}`, () => {
+    const r: Timing = { n: 0, ok: 0, late: 0, avg: 0, why: [], hour: Array(24).fill(0), best: [], part: [0, 1, 2, 3].map(() => ({ n: 0, ok: 0 })), worst: [], tips: [], missed: 0 }, W = new Map<string, number>(), by = new Map<string, { t: string; n: number; s: number }>(); let sum = 0;
+    const put = (k: string, t: string, plan: number, d: number, why?: string): void => { r.n++; const p = r.part[partOf(plan)]; p.n++; if (d <= SLACK) { r.ok++; p.ok++; return; } r.late++; const c = Math.min(d, 1440); sum += c; if (why) W.set(why, (W.get(why) || 0) + 1); const x = by.get(k) || { t, n: 0, s: 0 }; x.n++; x.s += c; by.set(k, x); };
+    for (const { id, d: t } of tasks()) { const D = t.done ? t.on || t.done : 0; if (D) { const x = new Date(D), y = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; if (y >= a && y <= b) r.hour[x.getHours()]++; } if (!t.d || t.d < a || t.d > b) continue; const l = lateBy(t); if (l !== null) put(t.t, t.t, mins(t.at!), l, t.why); else if (!t.done && (t.u || t.d) < today()) r.missed++; }
+    for (const h of habits()) { if (h.d.type !== 'build') continue; const real: number[] = []; for (const l of all('log')) { const x = l.d; if (x.h !== h.id || x.d < a || x.d > b || x.skip || !met(h.d, reader(h.id), x.d)) continue; const tm = x.tm ?? (x.at && hm(new Date(x.at)) && new Date(x.at).toDateString() === new Date(x.d + 'T12:00').toDateString() ? mins(hm(new Date(x.at))) : undefined); if (tm === undefined) continue; r.hour[Math.floor(tm / 60)]++; if (h.d.at) { const d = tm - mins(h.d.at); put(h.id, h.d.t, mins(h.d.at), d, x.why); real.push(tm); } }
+      if (h.d.at && real.length >= 5) { const m = Math.round(med(real) / 15) * 15; if (Math.abs(m - mins(h.d.at)) >= 45) r.tips.push({ id: h.id, t: h.d.t, e: h.d.e, from: h.d.at, to: fromMins(m), n: real.length }); } }
+    r.avg = r.late ? sum / r.late : 0; r.why = [...W].sort((x, y) => y[1] - x[1]); r.worst = [...by.values()].sort((x, y) => y.n - x.n || y.s - x.s).slice(0, 4).map(x => ({ t: x.t, n: x.n, avg: x.s / x.n })); const T = r.hour.reduce((x, y) => x + y, 0); r.best = T >= 5 ? r.hour.map((v, i) => [v, i]).sort((x, y) => y[0] - x[0]).slice(0, 2).filter(x => x[0]).map(x => x[1]).sort((x, y) => x - y) : []; return r;
+  });
+}
+export const hourN = (h: number): string => t12(fromMins(h * 60)).replace(':00', '');
+/** جملة واحدة للتقارير والملخص السنوي */
+export const timeWord = (r: Timing): string => (r.n < 5 ? '' : L(`أنجزت ${Math.round((r.ok / r.n) * 100)}% من مواعيدك في وقتها${r.why[0] ? `، وأكثر ما أخّرك: ${whyName(r.why[0][0])}` : ''}.`, `${Math.round((r.ok / r.n) * 100)}% of your timed items were on time${r.why[0] ? `; main cause of delay: ${whyName(r.why[0][0])}` : ''}.`));
+export function timeHTML(a: string, b: string): string {
+  const r = timing(a, b), T = r.hour.reduce((x, y) => x + y, 0), mx = Math.max(1, ...r.hour), N = [L('الصباح', 'Morning'), L('الظهر', 'Midday'), L('العصر', 'Afternoon'), L('المساء', 'Evening')], wt = r.why.reduce((x, y) => x + y[1], 0);
+  if (!T && !r.n) return `<div class="empty">${ic('late')}<b>${L('لا مواعيد مسجلة في هذه المدة', 'No timed items in this period')}</b><p>${L('حدد وقتاً لمهامك وعاداتك، وأنجزها، فتظهر ساعاتك الأفضل هنا.', 'Give tasks and habits a time, and your best hours appear here.')}</p></div>`;
+  return `${r.n ? `<section class="card tmg">${ring(r.ok / r.n, 128, 12, `<b>${Math.round((r.ok / r.n) * 100)}%</b><small>${L('في وقته', 'on time')}</small>`, 'var(--ac)')}<div><b>${L(`${num(r.ok)} في وقتها`, `${num(r.ok)} on time`)}</b><b class="lt">${L(`${num(r.late)} متأخرة`, `${num(r.late)} late`)}</b>${r.late ? `<small>${L(`متوسط التأخر ${minsN(Math.round(r.avg))}`, `average delay ${minsN(Math.round(r.avg))}`)}</small>` : ''}${r.missed ? `<small>${L(`${count(r.missed, 'مهمة واحدة', 'مهمتان', 'مهام', 'مهمة', '')} لم تُنجز`, `${r.missed} never done`)}</small>` : ''}</div></section>` : ''}
+  <section class="card"><h2>${L('ساعات إنجازك', 'Your hours')}</h2>${r.best.length ? `<p class="mut">${L(`أكثر ما تنجز عند ${r.best.map(hourN).join(' و')}.`, `You finish most around ${r.best.map(hourN).join(' and ')}.`)}</p>` : ''}<div class="hr24" role="img" aria-label="${L('عدد ما أُنجز في كل ساعة', 'Done per hour')}">${Array.from({ length: 24 }, (_, i) => (i + 4) % 24).map(h => `<i class="${r.best.includes(h) ? 'top' : ''}" style="--h:${(r.hour[h] / mx) * 100}%" title="${hourN(h)}: ${r.hour[h]}"></i>`).join('')}</div><div class="hr-l">${[4, 10, 16, 22].map(h => `<small>${hourN(h)}</small>`).join('')}</div></section>
+  ${r.part.some(p => p.n) ? `<section class="card"><h2>${L('الالتزام بحسب الوقت', 'On time by part of day')}</h2>${r.part.map((p, i) => (p.n ? `<div class="ln"><b>${N[i]}</b><u style="--c:${['#F0A92B', '#3E8BD8', '#D9822B', '#7C83D6'][i]}"><i style="width:${(p.ok / p.n) * 100}%"></i></u><span>${Math.round((p.ok / p.n) * 100)}%</span></div>` : '')).join('')}</section>` : ''}
+  ${r.why.length ? `<section class="card"><h2>${L('لماذا تأخرت؟', 'Why were you late?')}</h2><div class="whs">${r.why.map(([k, n]) => `<div style="--w:${(n / wt) * 100}%"><em>${WHY().find(w => w[0] === k)?.[1] || '•'}</em><b>${whyName(k)}</b><span>${num(n)}</span></div>`).join('')}</div></section>` : ''}
+  ${r.worst.length ? `<section class="card"><h2>${L('أكثر ما يتأخر', 'Most often late')}</h2>${r.worst.map(x => `<div class="rw"><span>${esc(x.t)}</span><b>${L(`${count(x.n, 'مرة', 'مرتان', 'مرات', 'مرة', '')}، بمعدل ${minsN(Math.round(x.avg))}`, `${x.n}×, about ${minsN(Math.round(x.avg))}`)}</b></div>`).join('')}</section>` : ''}
+  ${r.tips.length ? `<section class="card tpx"><h2>${L('رتّب يومك كما تعيشه', 'Fit your day to how you live it')}</h2>${r.tips.map(x => `<div><em>${x.e}</em><span><b>${esc(x.t)}</b><small>${L(`وقتها ${t12(x.from)}، وتنجزها عادة ${t12(x.to)} (${x.n} مرات)`, `set for ${t12(x.from)}, usually done ${t12(x.to)} (${x.n}×)`)}</small></span><button type="button" class="tk0" data-a="retime" data-id="${x.id}" data-v="${x.to}">${L('انقلها', 'Move')}</button></div>`).join('')}</section>` : ''}`;
+}
+export const retime = (id: string, to: string): boolean => patch('habit', id, { at: to });
+void log; void tasksOn; void add;

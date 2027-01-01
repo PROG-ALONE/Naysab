@@ -1,0 +1,419 @@
+{
+ "app": "naysab",
+ "name": {
+  "ar": "نَيْسَب",
+  "en": "Naysab"
+ },
+ "url": "https://naysab.vercel.app",
+ "v": 1,
+ "note": "أجوبة رسمية عن طريقة العمل فقط. لا بيانات مستخدمين.",
+ "qa": [
+  {
+   "k": "معنى اسم نيسب التطبيق",
+   "ar": {
+    "t": "معنى نَيْسَب",
+    "a": "كلمة فصيحة تعني الطريق الدقيق الواضح، كطريق النمل وسط الزحام. والتطبيق يرسم يومك طريقاً واحداً تمشي عليه من الفجر إلى النوم."
+   },
+   "en": {
+    "t": "What Naysab means",
+    "a": "A classical Arabic word for a narrow, clear path. The app draws your day as one road."
+   }
+  },
+  {
+   "k": "المسار الطريق محطات المشهد الشخص يمشي",
+   "ar": {
+    "t": "المسار",
+    "a": "يومك من الاستيقاظ إلى النوم. كل صلاة ومهمة وعادة محطة في وقتها. اضغط المحطة لتفتحها، واضغط علامتها لتسجل إنجازها. ومن الأعلى تختار يوماً أو أسبوعاً أو شهراً أو سنة."
+   },
+   "en": {
+    "t": "The road",
+    "a": "Your day from waking to sleep. Every prayer, task and habit is a stop at its time."
+   }
+  },
+  {
+   "k": "اضيف مهمة جديدة موعد خطوات مدة اولوية زر الاضافة وين",
+   "ar": {
+    "t": "إضافة مهمة",
+    "a": "اضغط زر رفيق مطولاً واختر «مهمة»، ثم اكتبها أو قلها بلهجتك: «اجتماع غداً 5 العصر». أقرأ اليوم والساعة وأعرضها قبل الحفظ، وتستطيع أن تضيف خطوات وأولوية وتكراراً."
+   },
+   "en": {
+    "t": "Adding a task",
+    "a": "Hold the Rafiq button, pick Task, then type or say “meeting tomorrow 5 pm”. I read the day and time and show them before saving."
+   }
+  },
+  {
+   "k": "ارتب المهام اسحب فوق تحت ترتيب",
+   "ar": {
+    "t": "ترتيب المهام",
+    "a": "اسحب المقبض في طرف البطاقة وضعها فوق أختها أو تحتها. يتغير وقتها إلى ما بين جارتيها، ويمكنك التراجع."
+   },
+   "en": {
+    "t": "Reordering tasks",
+    "a": "Drag the handle above or below another task. Its time moves between its neighbours, and you can undo."
+   }
+  },
+  {
+   "k": "مهمة فرعية خطوة ممتدة ايام نسبة توزع",
+   "ar": {
+    "t": "الخطوات والمهمة الممتدة",
+    "a": "اكتب الخطوة داخل البطاقة نفسها. وإن كانت المهمة ممتدة أياماً فخطوة واحدة في اليوم تكفيه، وتتوزع النقاط على خطواتها."
+   },
+   "en": {
+    "t": "Steps and long tasks",
+    "a": "Add steps inside the card. If a task spans days, one step a day is enough, and points spread over its steps."
+   }
+  },
+  {
+   "k": "تاخرت فات وقتها سبب التاخير يسالني",
+   "ar": {
+    "t": "سؤال التأخير",
+    "a": "إن أنجزت شيئاً بعد وقته بنصف ساعة أسألك متى كان ذلك ولماذا. من أجوبتك يعرف المختبر أفضل ساعاتك ويقترح وقتاً أنسب. وتوقفه من الإعدادات، الإشعارات."
+   },
+   "en": {
+    "t": "The late question",
+    "a": "If you finish something over half an hour late I ask when and why. The lab uses it to suggest better times. Turn it off in Settings, Notifications."
+   }
+  },
+  {
+   "k": "اعدل احذف امسح مهمة نقل تاجيل",
+   "ar": {
+    "t": "تعديل مهمة أو حذفها",
+    "a": "اضغط على المهمة لتفتحها، ففيها التعديل والحذف. ولنقلها قل لي: «أجل الاجتماع إلى الخميس»."
+   },
+   "en": {
+    "t": "Edit or delete a task",
+    "a": "Tap a task to edit or delete it. Or tell me “move the meeting to Thursday”."
+   }
+  },
+  {
+   "k": "المشتريات قائمة التسوق اشتري",
+   "ar": {
+    "t": "المشتريات",
+    "a": "في تبويب المهام، قسم المشتريات. قل «اشتري خبز وحليب» فتدخل القائمة، وإن ذكرت وقتاً وضعت لها تذكيراً فيه."
+   },
+   "en": {
+    "t": "Shopping",
+    "a": "Under Tasks. Say “buy bread and milk”; add a time and I set a reminder."
+   }
+  },
+  {
+   "k": "الاشتراكات فاتورة تجديد انترنت",
+   "ar": {
+    "t": "الاشتراكات",
+    "a": "كل ما يتجدد: إنترنت، ناد، سنوية السيارة. تضع موعد التجديد وعدد الأيام التي تُنبَّه قبلها."
+   },
+   "en": {
+    "t": "Subscriptions",
+    "a": "Anything that renews, with a reminder days before."
+   }
+  },
+  {
+   "k": "العادات اضيف عادة جديدة هدف يومي خطوة كوب تكرار ايام",
+   "ar": {
+    "t": "العادات",
+    "a": "لكل عادة هدف تصل إليه، مثل 8500 خطوة أو 8 أكواب، وأيام تختارها. تسجل الكمية فتمتلئ الدائرة. قل لي مثلاً: «أمشي 8500 خطوة كل يوم»."
+   },
+   "en": {
+    "t": "Habits",
+    "a": "Each habit has a target, like 8,500 steps or 8 cups, on the days you choose."
+   }
+  },
+  {
+   "k": "سلسلة ايام متتالية تنقطع",
+   "ar": {
+    "t": "السلسلة",
+    "a": "عدد المرات التي أكملت فيها العادة في أيامها دون انقطاع. الأيام غير المطلوبة وأيام التخطي لا تقطعها."
+   },
+   "en": {
+    "t": "Streaks",
+    "a": "Times in a row you met a habit on its days. Skips and off days do not break it."
+   }
+  },
+  {
+   "k": "الرؤية هدف السنة اقسام الشهر موضوع اضيف هدف",
+   "ar": {
+    "t": "الرؤية",
+    "a": "تضع هدف السنة، ثم تقسمه إلى موضوعات على الأشهر، مثل «مخارج الحروف» في هذا الشهر، وتضغط ابدأ فتصير مهام في أيامك. وكل يوم تنجز فيه يضيء باسم ما أنجزته."
+   },
+   "en": {
+    "t": "Vision",
+    "a": "Set a yearly goal, split it into monthly topics and press start. Every day you work on it lights up."
+   }
+  },
+  {
+   "k": "فيديو الهدف انزل احمل قصة",
+   "ar": {
+    "t": "فيديو الهدف",
+    "a": "من صفحة الهدف في الرؤية. يبدأ من يوم وضعته، ويضيء كل يوم أنجزت فيه باسم الموضوع، شهراً بعد شهر. يُصنع في جهازك، ثم يظهر زر التحميل."
+   },
+   "en": {
+    "t": "Goal video",
+    "a": "From the goal’s page. It lights every day you worked on it, and is made on your device."
+   }
+  },
+  {
+   "k": "الصدارة ترتيب صفحة شخص يرى الناس اخفي اسمي مستعار",
+   "ar": {
+    "t": "الصدارة",
+    "a": "كل من له حساب يظهر فيها باسم مستعار ونقاطه وحدها. تغيّر الاسم متى شئت، وتختار أنت أن تعرض نسبة يومك أو مسارك أو عاداتك أو أهدافك. البريد والعبادة لا يظهران في أي حال."
+   },
+   "en": {
+    "t": "Board",
+    "a": "Everyone appears with an alias and points only. Change the name, and choose to show more. Email and worship never appear."
+   }
+  },
+  {
+   "k": "انسخ مسار شخص اخذ محطة عادة مهمة من غيري خطاه",
+   "ar": {
+    "t": "السير على خطى غيرك",
+    "a": "افتح صفحة من يعرض مساره، ثم «اجعل مساره مسارك»، أو خذ محطة واحدة. تأتي في وقتها نفسه، ويصل صاحبها أنك أخذت منه. ومثل ذلك في «أهلي»."
+   },
+   "en": {
+    "t": "Taking someone’s road",
+    "a": "Open a person who shares their road, then take all of it or one stop, at the same time. They are told. Same with your people."
+   }
+  },
+  {
+   "k": "التحدي المراحل مستوى ابدا صعب",
+   "ar": {
+    "t": "تحدي المراحل",
+    "a": "عشر مراحل: الصلوات الخمس، ثم السنن، ثم أذكار الصباح والمساء، ثم أذكار النوم، ثم الضحى، ثم الشفع والوتر، ثم القيام، ثم عاداتك، ثم المهام، ثم يوم كامل. تبدأ من حيث أنت، وكل مرحلة سبعة أيام لا يلزم أن تتتابع."
+   },
+   "en": {
+    "t": "The stages",
+    "a": "Ten stages from the five prayers to a full day. Start where you are; seven days each, not necessarily in a row."
+   }
+  },
+  {
+   "k": "النقاط تحسب احسب درجة",
+   "ar": {
+    "t": "النقاط",
+    "a": "المهمة 8 إلى 15 بحسب أهميتها، و3 إن كانت في وقتها. والعادة حتى 10، والصلاة 10، وللسنن والأذكار نقاط أيضاً، وشرط التحدي 15، واليوم الكامل 30. وما نأخذ به من آرائك له نقاط نمنحها نحن."
+   },
+   "en": {
+    "t": "Points",
+    "a": "Tasks 8 to 15 by importance, +3 on time; habits up to 10; prayer 10; extras for sunnah and adhkar; challenge 15; full day 30. Feedback we use earns points too."
+   }
+  },
+  {
+   "k": "نسبة الانجاز اليوم تحسب احسب",
+   "ar": {
+    "t": "نسبة اليوم",
+    "a": "كل ما هو مطلوب في اليوم له الوزن نفسه: كل مهمة وكل عادة وكل صلاة. والنسبة هي ما أنجزته من هذا المجموع."
+   },
+   "en": {
+    "t": "Your percent",
+    "a": "Everything due today weighs the same; the percent is how much of it is done."
+   }
+  },
+  {
+   "k": "ادعو زوجة زوج ابن اهلي عائلة مجموعة مشاركة مسار تبويب",
+   "ar": {
+    "t": "أهلي",
+    "a": "في الصدارة، قسم «أهلي». تنشئ مجموعة وتختار الصلة، وترسل رابط الدعوة. ثم تحدد ما يراه كل واحد: مسارك أو مهامك أو عاداتك أو أهدافك، وترسلون المهام والعادات بعضكم إلى بعض."
+   },
+   "en": {
+    "t": "My people",
+    "a": "On the Board under “My people”. Create a group, send the link, and choose what each person sees."
+   }
+  },
+  {
+   "k": "المختبر تقرير تقارير اصدر تصدير pdf صورة",
+   "ar": {
+    "t": "المختبر والتقارير",
+    "a": "في الإعدادات. ستة أقسام: تقاريرك بطاقات تُحفظ صوراً أو PDF، والمقارنة، ووقتك، وعاداتك، ونمطك، وبياناتك."
+   },
+   "en": {
+    "t": "Lab and reports",
+    "a": "In settings. Six parts: report cards (images or PDF), comparison, your time, habits, rhythm and data."
+   }
+  },
+  {
+   "k": "اقارن مقارنة شهر بشهر سنة بسنة توقع المستقبل",
+   "ar": {
+    "t": "المقارنة والتوقع",
+    "a": "في المختبر، «قارن»: يوم أو أسبوع أو شهر أو سنة أو سنتان، مع التي قبلها أو مع السنة الماضية. تقرأ لك ما تحسّن وما تراجع، وتتوقع أربعة أسابيع من خط أسابيعك الماضية."
+   },
+   "en": {
+    "t": "Comparison and forecast",
+    "a": "In the lab, Compare: a day to two years against the previous period or last year, with a reading and a four-week forecast."
+   }
+  },
+  {
+   "k": "الاشعارات تنبيه تذكير لا يصل افعل اشغل",
+   "ar": {
+    "t": "الإشعارات",
+    "a": "تفعّلها من الإعدادات، وتصل حتى والتطبيق مغلق. في iPhone أضف نَيْسَب إلى الشاشة الرئيسية أولاً، فالإشعارات لا تعمل هناك من المتصفح مباشرة."
+   },
+   "en": {
+    "t": "Notifications",
+    "a": "Turn them on in settings. On iPhone, add Naysab to the home screen first."
+   }
+  },
+  {
+   "k": "مواقيت الصلاة مدينة دولة طريقة حساب فرق دقائق اغير بلد",
+   "ar": {
+    "t": "مواقيت الصلاة ومدينتك",
+    "a": "اختر دولتك ثم مدينتك من قائمة كاملة، أو حدد موقعك. وتُحسب المواقيت في جهازك بالطريقة التي تختارها. وإن اختلفت عن مسجدك فعدّل فرق الدقائق."
+   },
+   "en": {
+    "t": "Prayer times and city",
+    "a": "Pick your country then city, or use your location. Times are worked out on your device; adjust minutes to match your mosque."
+   }
+  },
+  {
+   "k": "الوضوء عبادتي سنن اذكار ركعات نوافل",
+   "ar": {
+    "t": "العبادة",
+    "a": "تسجل الصلوات الخمس أولاً، ثم تُفتح لك السنن والأذكار والوتر وغيرها بالتدريج مع التزامك. والوضوء نقاط فقط ولا يدخل في نسبتك."
+   },
+   "en": {
+    "t": "Worship",
+    "a": "Start with the five prayers; sunnah and adhkar open gradually. Wudu earns points only."
+   }
+  },
+  {
+   "k": "النوم القيلولة وقت الاستيقاظ اسجل",
+   "ar": {
+    "t": "النوم",
+    "a": "آخر المسار بطاقة النوم: تضغط عند النوم وعند الاستيقاظ، وتضيف القيلولة. ومنها يعرف المختبر نمطك الأنسب."
+   },
+   "en": {
+    "t": "Sleep",
+    "a": "The last stop on the road: tap at bedtime and on waking, and add naps."
+   }
+  },
+  {
+   "k": "النمط الالوان لون المظهر داكن فاتح ثيم اغير",
+   "ar": {
+    "t": "الأنماط والألوان",
+    "a": "ثمانية أنماط، وكل نمط فاتح أو داكن أو يتبع وقت اليوم. وبطاقات التقارير تأخذ لون نمطك."
+   },
+   "en": {
+    "t": "Styles and colours",
+    "a": "Eight styles, each light, dark or following the day."
+   }
+  },
+  {
+   "k": "الشخصية اختار شخص يمثلني",
+   "ar": {
+    "t": "شخصيتك",
+    "a": "من الإعدادات، «المسار والعبادة»، ثم «شخصيتك على المسار». تختار من اثنتي عشرة شخصية."
+   },
+   "en": {
+    "t": "Your character",
+    "a": "Settings, Road & worship, Your walker: twelve characters."
+   }
+  },
+  {
+   "k": "بلا انترنت اوفلاين يشتغل حفظ البيانات نسخة استرجع",
+   "ar": {
+    "t": "الحفظ وبلا إنترنت",
+    "a": "كل ما تكتبه يُحفظ في جهازك فوراً ويعمل بلا إنترنت، ثم يُرفع إلى حسابك عند الاتصال. وتستطيع حفظ نسخة في ملف واسترجاعها."
+   },
+   "en": {
+    "t": "Saving and offline",
+    "a": "Saved on your device at once, then synced. You can export and restore a file."
+   }
+  },
+  {
+   "k": "خصوصية من يرى بياناتي اميل بريد الادمن",
+   "ar": {
+    "t": "خصوصيتك",
+    "a": "محتوى يومك لك وحدك. في الصدارة يظهر اسم مستعار ونقاطك، والباقي بإذنك. والإدارة ترى اسمك وبريدك وجهازك وزمن استخدامك وحالة تفعيلك وأعداداً، ولا ترى نص مهمة ولا عبادة. وأسئلتك لي تُجاب داخل جهازك."
+   },
+   "en": {
+    "t": "Your privacy",
+    "a": "Your content is yours. The board shows an alias and points, the rest by your choice. The admin sees name, email, device, time used, plan and counts, never content. My answers are worked out on your device."
+   }
+  },
+  {
+   "k": "التجربة انتهت تفعيل رمز كود اشتراك ادفع سعر",
+   "ar": {
+    "t": "التجربة والتفعيل",
+    "a": "التجربة 48 ساعة بكل الأقسام. بعدها يتوقف التطبيق ويطلب رمز تفعيل، وبياناتك محفوظة وتعود كلها حين تُدخله. الرمز من موقع صَرح، أو يفعّلك الأدمن مباشرة."
+   },
+   "en": {
+    "t": "Trial and activation",
+    "a": "A 48-hour full trial. Then the app stops and asks for a code; your data is kept and returns with it. Codes come from the Sarh site, or the admin activates you."
+   }
+  },
+  {
+   "k": "ادخل الدخول رمز البريد جوجل gmail لم يصل",
+   "ar": {
+    "t": "الدخول",
+    "a": "بحساب Google بضغطة، أو برمز من 6 أرقام يصل إلى بريدك. تبقى داخلاً على جهازك حتى تخرج بنفسك. وإن تأخر الرمز فانظر في الرسائل غير المرغوبة."
+   },
+   "en": {
+    "t": "Signing in",
+    "a": "With Google in one tap, or a 6-digit code by email. You stay signed in until you sign out. Check spam if the code is late."
+   }
+  },
+  {
+   "k": "ابلغ مشكلة اقتراح تقييم رايي خلل",
+   "ar": {
+    "t": "رأيك",
+    "a": "من الإعدادات، «رأيك». تمشي في التطبيق وتلمس الزر الذي تقصده، ثم تكتب في خانات واضحة. يصل إلينا المكان نفسه، وما نأخذ به تصلك عليه نقاط."
+   },
+   "en": {
+    "t": "Feedback",
+    "a": "Settings, Your view. Browse, touch the exact button, then write. We receive the place, and ideas we use earn points."
+   }
+  },
+  {
+   "k": "من صنع طور المطور صرح تواصل انستغرام",
+   "ar": {
+    "t": "صَرح",
+    "a": "نَيْسَب من تطبيقات صَرح. الموقع sarh-site.vercel.app، والتواصل على إنستغرام sarh.1448."
+   },
+   "en": {
+    "t": "Sarh",
+    "a": "Naysab is a Sarh app. Site: sarh-site.vercel.app, Instagram: sarh.1448."
+   }
+  },
+  {
+   "k": "الصوت الميكروفون اتكلم لهجة اسجل بالصوت",
+   "ar": {
+    "t": "الكلام بالصوت",
+    "a": "اضغط الميكروفون هنا وقل ما تريد بلهجتك. أو اضغط زر رفيق مطولاً، واختر إلى أين يذهب كلامك، ثم تكلم."
+   },
+   "en": {
+    "t": "Speaking",
+    "a": "Tap the mic here and speak, or hold the Rafiq button and choose where it goes first."
+   }
+  },
+  {
+   "k": "اثبت التطبيق الهاتف ايفون اندرويد الشاشة الرئيسية",
+   "ar": {
+    "t": "تثبيته على هاتفك",
+    "a": "في iPhone: افتحه في Safari، ثم زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». وفي Android: قائمة Chrome، ثم «تثبيت التطبيق»."
+   },
+   "en": {
+    "t": "Install it",
+    "a": "iPhone: Safari, Share, Add to Home Screen. Android: Chrome menu, Install app."
+   }
+  },
+  {
+   "k": "المزاج يومي ملاحظة",
+   "ar": {
+    "t": "المزاج",
+    "a": "زر الوجه أعلى العادات. تختار وجهاً ليومك وتكتب سطراً، ويظهر في تقاريرك."
+   },
+   "en": {
+    "t": "Mood",
+    "a": "The face button at the top of Habits. Pick a face and write a line; it shows in reports."
+   }
+  },
+  {
+   "k": "رفيق المساعد ماذا تستطيع",
+   "ar": {
+    "t": "رفيق",
+    "a": "أنا. أضيف وأسجل وأنقل، وأجيبك عن يومك وعن أي شهر أو سنة مضت، وعن كل زر في نَيْسَب. ولا أجيب عن غير ذلك."
+   },
+   "en": {
+    "t": "Rafiq",
+    "a": "Me. I add, log, move, and answer about your days and about the app."
+   }
+  }
+ ]
+}

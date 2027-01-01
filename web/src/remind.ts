@@ -10,7 +10,7 @@ import { parseBuy, SECS } from './parse.ts';
 import { pname, PRAYERS } from './sky.ts';
 import { COLORS } from './habits.ts';
 import { art } from './tasks.ts';
-import { add, count, daysG, daysN, diff, dow, esc, fromMins, L, longDay, mins, near, t12, toDate, today, uid } from './util.ts';
+import { add, count, daysG, daysN, diff, dow, esc, fromMins, L, longDay, mins, near, t12, toDate, today, uid, hm, ymd } from './util.ts';
 import { installed, rpc, sb } from './cloud.ts';
 import { $, chips, ic, ring, sheet, toast, vibe } from './ui.ts';
 export type RTab = 'buy' | 'sub';
@@ -76,8 +76,16 @@ export function schedule(days = 14, from = new Date()): Rem[] {
   if (on('sub')) for (const { id, d: s } of all('sub')) if (!s.off) push(`ms:${id}:${s.next}`, toDate(add(s.next, 1), s.at), L(`مضى موعد تجديد ${s.t}`, `${s.t} renewal passed`), L('هل جددته؟ حدّثه حتى أذكّرك بالموعد القادم.', 'Renewed it? Update it for the next reminder.'), '/#remind');
   if (on('buy')) { const B = buys().filter(b => !b.d.x), old = B.filter(b => b.d.rem || (b.d.o > 1e12 && b.d.o < Date.now() - 864e5)), last = B.map(b => b.d.rem?.slice(0, 10) || '').sort().pop() || ''; if (old.length) for (const i of [1, 4]) { const x = add(last > t ? last : t, i); push(`mb:${x}`, toDate(x, '17:00'), L('مشتريات لم تُشترَ بعد', 'Still on your shopping list'), B.slice(0, 6).map(b => b.d.t).join('، '), '/#remind'); } }
   if (p.bedRem) for (let i = 0; i < days; i++) { const x = add(t, i), b = p.bed || '23:00', m = mins(b) - 30, at = new Date(toDate(mins(b) < 720 ? add(x, 1) : x, '00:00').getTime() + m * 6e4); push(`z:${x}`, at, L('اقترب وقت نومك', 'Bedtime soon'), L(`نومك ${t12(b)}`, `Bedtime ${t12(b)}`), '/'); }
-  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 380);
+  return tidy(out.sort((a, b) => a.at.localeCompare(b.at))).slice(0, 380);
 }
+/** إشعار واحد في وقته خير من ثلاثة متلاحقة: ما يقع في خمس دقائق يُجمع، وما فات لا يتجاوز أربعة في اليوم، ولا يوقظك شيء وأنت نائم إلا الصلاة وما ضبطته بنفسك */
+function tidy(xs: Rem[]): Rem[] {
+  const solo = (k: string): boolean => /^(p|q|a|e|mp|z):/.test(k), miss = (k: string): boolean => /^m[thsb]:/.test(k), p = pref(), bd = mins(p.bed || '23:00'), wk = mins(p.wake || '06:30'), asleep = (d: Date): boolean => { const m = d.getHours() * 60 + d.getMinutes(); return bd > wk ? m >= bd || m < wk : m >= bd && m < wk; }, n = new Map<string, number>(), out: Rem[] = []; let g: Rem[] = [];
+  const flush = (): void => { if (g.length < 2) out.push(...g); else { const t = new Date(g[0].at), nm = g.map(x => x.title.replace(/^(فاتك|فاتتك|انتهى وقتها|Missed|Time is up): /, '')), late_ = g.every(x => miss(x.key)); out.push({ key: `g:${g[0].key}`.slice(0, 118), at: g[0].at, title: late_ ? L(`${g.length} أشياء تنتظرك`, `${g.length} things are waiting`) : L(`${g.length} مواعيد الساعة ${t12(hm(t))}`, `${g.length} plans at ${t12(hm(t))}`), body: nm.join('، ').slice(0, 180), url: new Set(g.map(x => x.url)).size === 1 ? g[0].url : '/' }); } g = []; };
+  for (const x of xs) { if (solo(x.key)) { out.push(x); continue; } const d = new Date(x.at); if (miss(x.key)) { if (asleep(d)) continue; const k = ymd(d), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 4) continue; } if (g.length && d.getTime() - new Date(g[0].at).getTime() > 3e5) flush(); g.push(x); } flush(); return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+/** إشعار تجريبي من الجهاز نفسه: يظهر كما ستظهر التذكيرات */
+export async function tryPush(): Promise<void> { if (!pushOn()) { if (!(await enablePush())) return; } const r = await navigator.serviceWorker.ready; r.active?.postMessage({ type: 'show', title: L('هكذا يصلك التذكير', 'This is how reminders look'), body: L('في موعده، والتطبيق مغلق. ومن أزراره تجيب بلا فتح القائمة.', 'On time, with the app closed, and buttons to answer.'), tag: `t:try:${today()}`, url: '/' }); }
 let vapid: string | null = null, sentSig = ''; export const setVapid = (k: string | null): void => { vapid = k; };
 export const pushAble = (): boolean => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 export const pushOn = (): boolean => { try { return pushAble() && Notification.permission === 'granted' && localStorage.getItem('mh_push') === '1'; } catch { return false; } };
@@ -89,6 +97,8 @@ export async function enablePush(): Promise<boolean> {
   if ((await Notification.requestPermission()) !== 'granted') { toast(L('الإشعارات مرفوضة. فعّلها من إعدادات الهاتف.', 'Notifications are blocked in settings')); return false; }
   try { const r = await navigator.serviceWorker.ready, k = Uint8Array.from(atob(vapid.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); const s = (await r.pushManager.getSubscription()) || (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k })), j = s.toJSON(); await rpc('mh_push', { p_endpoint: j.endpoint, p_p256dh: j.keys!.p256dh, p_auth: j.keys!.auth }); localStorage.setItem('mh_push', '1'); sentSig = ''; await sendSchedule(); toast(L('فُعّلت الإشعارات على هذا الجهاز', 'Notifications are on')); return true; } catch { toast(L('تعذّر تفعيل الإشعارات. حاول ثانية.', 'Could not enable notifications')); return false; }
 }
+/** المتصفح قد يسقط الاشتراك بصمت: نتأكد منه مع كل فتح ونعيده بلا سؤال */
+export async function keepPush(force = false): Promise<void> { if (!pushOn() || isDemo() || !vapid || !navigator.onLine) return; try { const r = await navigator.serviceWorker.ready, had = await r.pushManager.getSubscription(), day = today(); if (had && !force && localStorage.getItem('mh_pk') === day) return; const k = Uint8Array.from(atob(vapid.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), s = had || (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k })), j = s.toJSON(); await rpc('mh_push', { p_endpoint: j.endpoint, p_p256dh: j.keys!.p256dh, p_auth: j.keys!.auth }); localStorage.setItem('mh_pk', day); } catch { /* في الفتحة القادمة */ } }
 export async function disablePush(): Promise<void> { try { localStorage.removeItem('mh_push'); const s = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription(); if (s) { await rpc('mh_push', { p_endpoint: s.endpoint, p_p256dh: '', p_auth: '', p_on: false }).catch(() => {}); await s.unsubscribe(); } } catch { /* */ } }
 export const needPush = (): void => { if (!pushOn()) void enablePush(); };
 /** يعرض التفعيل مرة واحدة عند أول تذكير */

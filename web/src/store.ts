@@ -23,7 +23,7 @@ export function memo<T>(k: string, f: () => T): T { if (!cache.has(k)) cache.set
 function save(now = false): void {
   if (demo || !owner) return; clearTimeout(saveT);
   const go = (): void => { try { localStorage.setItem('mh:' + owner, JSON.stringify({ items: [...items.values()], rev, dirty: [...dirty] } satisfies Saved)); } catch { full(); } };
-  if (now) go(); else saveT = window.setTimeout(go, 120);
+  if (now) go(); else saveT = window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 800 }) : go()), 250);
 }
 function load(): void { try { const s = JSON.parse(localStorage.getItem('mh:' + owner) || 'null') as Saved | null; if (!s) return; for (const i of s.items) { const o = items.get(i.id); if (!o || i.mtime >= o.mtime) items.set(i.id, i); } rev = Math.max(rev, s.rev); s.dirty.forEach(d => dirty.add(d)); } catch { /* نسخة تالفة: تُجلب من الخادم */ } }
 export function open(user: string, canWrite: boolean): void { items.clear(); dirty.clear(); rev = 0; fails = 0; owner = user; demo = false; write = canWrite; state = 'ok'; load(); tell(); }
@@ -32,7 +32,7 @@ export const isDemo = (): boolean => demo, canWrite = (): boolean => write, pend
 export const setWrite = (w: boolean): void => { write = w; };
 export function close(wipe: boolean): void { clearTimeout(saveT); clearTimeout(syncT); if (wipe && owner && !demo) try { localStorage.removeItem('mh:' + owner); } catch { /* */ } items.clear(); dirty.clear(); owner = ''; demo = false; cache.clear(); }
 if (typeof window !== 'undefined') {
-  addEventListener('pagehide', () => save(true));
+  addEventListener('pagehide', () => save(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   addEventListener('storage', e => { if (owner && !demo && e.key === 'mh:' + owner && e.newValue) { load(); tell(); } });
   addEventListener('online', () => sync()); addEventListener('offline', () => { if (owner && !demo) mark('off'); });
 }

@@ -99,8 +99,9 @@ form{display:grid;gap:16px}label{display:grid;gap:6px;font-weight:600}label smal
     problem: { t: "مشكلة", s: "شيء لا يعمل، أو خطأ في المحتوى", title: "المشكلة في جملة", ph: "مثال: الزر لا يستجيب", q: [["happened", "ماذا حدث؟", "ما ضغطته، وما ظهر لك"], ["expected", "ماذا كان يجب أن يحدث؟", ""]], chips: ["often", "هل تتكرر؟", ["كل مرة", "أحياناً", "مرة واحدة"]] },
     idea: { t: "اقتراح", s: "مميزة تريدها، أو تعديل يحسّن شيئاً", title: "الاقتراح في جملة", ph: "مثال: تقرير أسبوعي", q: [["need", "ما الذي تحتاجه؟", "الموقف الذي احتجتها فيه"], ["how", "كيف تتخيلها؟", ""]], chips: ["pay", "لو كانت لها تكلفة شهرية مثل الذكاء الاصطناعي؟", [["yes", "أدفعها"], ["unsure", "حسب المبلغ"], ["no", "لا"]]] },
   };
-  function voice(kind, draft = { fields: {} }) {
+  async function voice(kind, draft = { fields: {} }) {
     back ||= document.activeElement; const name = A().name || "التطبيق";
+    if (!kind && !A().demo) { const ok = await A().token?.().catch(() => null); if (!ok?.token) return sheet(`رأيك في ${name}`, h("p", { text: "ادخل بحسابك أولاً، حتى نرد عليك وتصلك نقاطك." })); }
     if (!kind) return sheet(`ساعدنا نحسّن ${name}`, h("div", { class: "kinds" }, Object.entries(K).map(([k, v]) => h("button", { type: "button", onclick: () => voice(k) }, ic(k), h("span", {}, h("b", { text: v.t }), h("small", { text: v.s })))), h("button", { type: "button", onclick: mine }, ic("mail"), h("span", {}, h("b", { text: "رسائلي ونقاطي" }), h("small", { text: "ما أرسلته، والردود عليه" })))));
     const c = K[kind], err = h("p", { class: "err", role: "alert" }), send = h("button", { class: "go", type: "submit", text: "أرسل" }); let rate = draft.rating || 0;
     const read = () => { draft.title = f.elements.title.value; c.q.forEach(([k]) => { draft.fields[k] = f.elements[k].value; }); draft.rating = rate; };

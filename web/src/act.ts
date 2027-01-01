@@ -2,20 +2,21 @@
 import { all, del, get, log, logId, patch, pref, put, reader, setLog, setPref, snapshot } from './store.ts';
 import type { Habit, Renew, Task } from './model.ts';
 import { met, periodStart } from './habit.ts';
-import { add, addMonths, L, today, uid } from './util.ts';
+import { add, addMonths, L, mins, today, uid } from './util.ts';
 import { confetti, fx, keypad, memoSheet, toast, vibe } from './ui.ts';
-import { habitScore, score } from './day.ts';
+import { habitScore, lateBy, score, SLACK } from './day.ts';
+import { askLate } from './late.ts';
 fx.snd = () => pref().snd !== false; fx.fun = () => pref().fun !== false; fx.pre = u => pref().pre?.[u] || [];
 fx.keep = (u, n) => { const p = { ...pref().pre }; p[u] = [...(p[u] || []), n].sort((a, b) => a - b).slice(-6); setPref({ pre: p }); };
 const party = (before: number | null, d: string): void => { if (d === today() && (before ?? 0) < 1 && score(d) === 1) { confetti(); toast(L('أكملت يومك كله', 'Your whole day is done')); } };
 
 export function taskDone(id: string): void {
   const t = get('task', id); if (!t) return; const was = score(today()), ids = [id], nid = uid(); if (t.rep) ids.push(nid); if (t.goal) ids.push(t.goal); const back = snapshot(ids);
-  if (t.done) { if (patch('task', id, { done: undefined })) mark(id, t, false); return; }
+  if (t.done) { if (patch('task', id, { done: undefined, on: undefined, why: undefined })) mark(id, t, false); return; }
   if (!patch('task', id, { done: Date.now(), sub: t.sub?.map(s => ({ ...s, x: s.x || Date.now() })) })) return; mark(id, t, true); vibe();
   // المتكررة: ننشئ الموعد التالي، ونتجاوز ما فات منه
-  if (t.rep && t.d) { let n = t.d; do n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); while (n <= today() && n <= t.d); while (n < today()) n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); put('task', nid, { ...t, u: undefined, d: n, day: t.day || +t.d.slice(8), done: undefined, sub: t.sub?.map(s => ({ t: s.t })) }); }
-  toast(L('أُنجزت', 'Done'), back); party(was, t.d || '');
+  if (t.rep && t.d) { let n = t.d; do n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); while (n <= today() && n <= t.d); while (n < today()) n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); put('task', nid, { ...t, u: undefined, d: n, day: t.day || +t.d.slice(8), done: undefined, on: undefined, why: undefined, sub: t.sub?.map(s => ({ t: s.t })) }); }
+  toast(L('أُنجزت', 'Done'), back); party(was, t.d || ''); const l = lateBy(get('task', id)!); if (l !== null && l > SLACK) askLate('task', id, t.d!);
 }
 /** القسم يكتمل حين تكتمل كل دروسه، أو حين تكون هذه المهمة هي القسم نفسه */
 function mark(id: string, t: Task, on: boolean): void { const g = t.goal && get('goal', t.goal), s = g && g.steps.find(x => x.i === t.step); if (!g || !s) return; const sib = all('task').filter(x => x.d.goal === t.goal && x.d.step === t.step), full = s.task === id || (sib.length > 1 && sib.every(x => x.d.done)); if (on ? full && !s.x : !!s.x) patch('goal', t.goal!, { steps: g.steps.map(x => (x.i === t.step ? { ...x, x: on ? Date.now() : undefined } : x)) }); }
@@ -23,7 +24,7 @@ export function subDone(id: string, i: number): void { const t = get('task', id)
 export function stepDone(gid: string, sid: string): void { const g = get('goal', gid), s = g?.steps.find(x => x.i === sid); if (!g || !s) return; const on = !s.x, t = s.task && get('task', s.task); if (!patch('goal', gid, { steps: g.steps.map(x => (x.i === sid ? { ...x, x: on ? Date.now() : undefined } : x)) })) return; if (t) patch('task', s.task!, { done: on ? Date.now() : undefined }); if (on) { vibe(); if (g.steps.every(x => x.i === sid || x.x)) { confetti(); toast(L(`وصلت إلى هدفك: ${g.t}`, `Goal reached: ${g.t}`)); } } }
 
 const after = (h: Habit, id: string, d: string, wasMet: boolean, was: number | null): void => {
-  const ok = met(h, reader(id), d); if (ok && !wasMet) { vibe([10, 40, 14]); if (h.memo) setTimeout(() => memoFor(id, d, true), 350); }
+  const ok = met(h, reader(id), d); if (ok && !wasMet) { vibe([10, 40, 14]); const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), l = log(id, d)!; if (l.tm === undefined && d === today()) setLog(id, d, { tm: m }); if (h.memo) setTimeout(() => memoFor(id, d, true), 350); else if (h.at && h.type === 'build' && l.tm === undefined && (d < today() || m - mins(h.at) > SLACK)) askLate('habit', id, d); }
   if (d === today() && (was ?? 0) < 1 && habitScore(d) === 1 && ok && !wasMet) confetti();
 };
 export function habitSet(id: string, d: string, v: number, note = true): void {

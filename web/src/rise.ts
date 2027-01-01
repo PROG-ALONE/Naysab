@@ -43,7 +43,9 @@ export const full5 = (d: string): boolean => PRAYERS.every(k => prayed(d)[k]);
 export function rise(): Rise {
   return memo('rise', () => {
     const r: Rise = { open: {}, count: {}, at: 'pray', n: 0 }, up = (pref().up || {}) as Record<string, string>, t = today(), ks = LV.filter(k => !off(k)); for (const k of ks) if (up[k]) r.open[k] = r.count[k] = up[k];
-    const q = ks.filter(k => !up[k]); let i = -1, n = 0; const s = since();
+    const q = ks.filter(k => !up[k]), ch = pref().ch, c0 = ch ? LV.indexOf(ch.at as Lv) : -1; let i = -1, n = 0, s = since();
+    // بدأ التحدي من مرحلة بعينها: الصلوات الخمس وما قبلها محسوبة عليه، وتبدأ أسابيعه من يوم اختياره
+    if (ch && ch.at !== 'pray') { s = ch.on; i = 0; if (c0 < 0) q.length = 0; if (q[0]) r.open[q[0]] = ch.on; }
     for (let d = s; d <= t && s !== '9999'; d = add(d, 1)) { if (i >= q.length) break; const x = prayed(d), k = q[i], good = i < 0 ? full5(d) : (x.ex ? k === 'dhk' || k === 'sl' : full5(d)) && did(k, d); if (!good) continue; if (++n < NEED) continue; n = 0; if (i >= 0) r.count[k] = add(d, 1); i++; if (i < q.length) r.open[q[i]] = add(d, 1); }
     r.at = i < 0 ? 'pray' : i < q.length ? q[i] : 'done'; r.n = n; return r;
   });

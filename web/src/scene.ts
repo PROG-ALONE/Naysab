@@ -163,7 +163,10 @@ function frame(now = performance.now()): void {
   const gap = scrollY !== y0 ? 0 : now - touch < 5000 ? 33 : 66; y0 = scrollY; if (last && now - last < gap && !calm()) return; const dt = last ? Math.min(0.12, (now - last) / 1000) : 0; last = now; tk += dt; tick(); const t0 = performance.now(); draw(); const c = performance.now() - t0; slow = slow * 0.94 + (c > 24 || dt > Math.max(0.05, (gap + 20) / 1000) ? 1 : 0) * 0.06; if (slow > 0.7 && q0 > 0.45) { q0 *= 0.8; slow = 0; }
 }
 /** onTick يُستدعى قبل كل لقطة ليضع البطاقات والشخصية في اللحظة نفسها */
+let wait = 0, late = false;
 export function showScene(o: World | null, onTick: () => void = () => {}): void {
+  // المشهد بعد أول رسم للشاشة: اللمس أولاً
+  clearTimeout(wait); if (o && !late && !G) { wait = window.setTimeout(() => { late = true; showScene(o, onTick); }, 260); return; }
   if (!o) { on = false; cancelAnimationFrame(raf); document.body.classList.remove('scn'); return; } w = o; on = true; tick = onTick; touch = performance.now(); const q = boot(); const k = JSON.stringify([o.day, o.at, o.n, o.pray, o.road, o.home]); if (k !== sig) { sig = k; lay(); } if (q) { if (!q.cv.isConnected) document.body.prepend(q.cv); if (q.ready) document.body.classList.add('scn'); } last = 0; frame();
 }
 export const lightRoad = (done: number[]): void => { if (w) w.done = done; };

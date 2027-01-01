@@ -36,7 +36,7 @@ select tt.t(mh_me() @> '{"admin":true,"write":true}', 'admin account also uses t
 select tt.t((mh_admin_overview()->>'users')::int = 2 and mh_admin_overview()->'kinds' @> '{"task":2}', 'overview excludes admin');
 select mh_admin_code('هدية', 30, 1) as c1 \gset
 select mh_admin_code('دائم', null, 1) as c2 \gset
-select tt.t(not mh_admin_codes()::text like '%'||:'c1'||'%', 'list never shows the code');
+select tt.t(mh_admin_codes()->'codes' @> jsonb_build_array(jsonb_build_object('plain', :'c1')), 'admin sees an unused code');
 select tt.t(mh_admin_accounts('a@')->'n' = '1', 'search');
 select tt.t(jsonb_array_length(mh_admin_notes()) = 1, 'notes');
 reset role; update mh.accounts set trial_until = now() - interval '1 hour' where user_id = '00000000-0000-0000-0000-00000000000a';
@@ -45,7 +45,7 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 select tt.t(mh_sync(0,'[{"id":"t9","kind":"task","data":{},"mtime":1}]') @> '{"write":false}' and not mh_sync(0)->'items' @> '[{"id":"t9"}]', 'ended trial reads but does not write');
 select tt.t(mh_redeem('WRONG') @> '{"why":"bad"}', 'wrong code');
 select tt.t(mh_redeem(lower(replace(:'c1','-',' '))) @> '{"ok":true}', 'code accepted in any case');
-select tt.t(mh_redeem(:'c1') @> '{"why":"used"}', 'code once');
+select tt.t(mh_redeem(:'c1') @> '{"why":"used"}', 'code once'); reset role; select tt.t((select plain is null from mh.codes where hint = right(:'c1', 4)) and (select count(*) = 1 from mh.grants where how = 'code'), 'used code is wiped and logged'); set role authenticated;
 select tt.t(mh_redeem(:'c2') @> '{"ok":true}' and mh_me()->'until' = 'null' and mh_me()->'write' = 'true', 'lifetime code');
 do $$ begin for i in 1..8 loop perform mh_redeem('X'); end loop; end $$;
 select tt.t(mh_redeem('X') @> '{"why":"wait"}', 'guessing limited');
@@ -114,17 +114,17 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select mh_sa
 select tt.t(mh_me() @> '{"plan":"paid","sarh":true}', 'a refund at sarh does not touch what the admin gave');
 -- الصدارة
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
-select tt.t(mh_board()->>'me' is null and mh_board()->'rows' = '[]', 'board starts empty and private');
-select mh_board_push('[{"d":"2026-12-25","p":100,"c":80}]'); select tt.t(mh_board()->'rows' = '[]', 'no push without joining');
+select tt.t(mh_board()->'me'->>'name' like 'سائر %' and mh_board()->'me'->'show' = '{}', 'board starts with an alias and points only');
+select mh_board_join('', false); select tt.t((mh_board()->'rows'->0->>'name') like 'سائر %' and (mh_board()->'rows')::text not like '%@%', 'everyone is listed under an alias, never an email');
 select tt.t(mh_board_join('<b>x')->>'why' = 'name' and mh_board_join('a@b.c')->>'why' = 'name' and mh_board_join('07701234567')->>'why' = 'name' and mh_board_join('x')->>'why' = 'name', 'no markup, email or phone as a name');
 select tt.t(mh_board_join('  علي   حسن ')->>'name' = 'علي حسن', 'joins with a clean name');
 select mh_sync(0, jsonb_build_array(jsonb_build_object('id','bt1','kind','task','mtime',5,'data',jsonb_build_object('t','سر','d',(now() at time zone 'Asia/Baghdad')::date,'done',1)), jsonb_build_object('id','l:bh:'||(now() at time zone 'Asia/Baghdad')::date,'kind','log','mtime',5,'data',jsonb_build_object('h','bh','v',2))));
 select mh_board_push(jsonb_build_array(jsonb_build_object('d',(now() at time zone 'Asia/Baghdad')::date,'p',9999,'c',400), jsonb_build_object('d','2020-01-01','p',50,'c',50)));
-select tt.t(mh_board()->'rows'->0 @> '{"n":1,"name":"علي حسن","pct":100,"tasks":1,"habits":3,"pts":195,"me":true}' and jsonb_array_length(mh_board('month')->'rows') = 1, 'server counts the work and caps the points');
+select tt.t(mh_board()->'rows'->0 @> '{"n":1,"name":"علي حسن","pct":100,"tasks":1,"habits":3,"pts":195,"me":true}', 'server counts the work and caps the points');
 select tt.t(mh_board()::text not like '%سر%' and mh_board()::text not like '%@%' and mh_board()::text not like '%0000-0000%', 'board shows no titles, emails or ids');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2';
 select tt.t(mh_board_join('علي حسن')->>'why' = 'taken', 'names are unique');
-select tt.t(mh_board()->'rows'->0 @> '{"me":false}' and tt.bad('select mh_admin_board()') and tt.bad('select mh_admin_stars()'), 'others see the row, not the admin list');
+select tt.t(mh_board()->'rows'->0 @> '{"me":false,"pct":null,"tasks":null,"pts":195}' and tt.bad('select mh_admin_board()') and tt.bad('select mh_admin_stars()'), 'others see the row, not the admin list');
 -- صفحة الشخص: لا يخرج إلا ما سمح به
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 select mh_board_card('{"habits":true,"goals":false,"email":true}', '{"habits":[{"t":"قراءة"}],"goals":[{"t":"خاص"}],"email":"a@b.c","city":"x","lv":3}');
@@ -149,9 +149,37 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad'; select tt.t(
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select mh_circle_take((mh_circle_views()->'inbox'->0->>'id')::uuid); select tt.t(mh_circle_views()->'inbox' = '[]', 'taken once'); select mh_circle_leave(:'fc');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select tt.t(mh_circle_views()::text not like '%موعد%', 'leaving hides the shared section'); select mh_circle_leave(:'fc');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad'; select mh_admin_board_hide((mh_admin_board()->0->>'id')::uuid, true);
-set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select tt.t(mh_board()->'rows' = '[]', 'admin can hide a name');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select tt.t(mh_board()::text not like '%علي حسن%', 'admin can hide a name');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select tt.t((mh_board()->'me'->>'hidden')::boolean, 'owner knows it is hidden'); select mh_board_join('', false);
-select tt.t(mh_board()->>'me' is null, 'leaving removes the row and its days');
+select tt.t(mh_board()->'me'->>'name' like 'سائر %' and not (mh_board()->'me'->>'hidden')::boolean, 'leaving returns to an alias');
+-- ---------- 0007: الأخذ والآراء والهدايا والنبضة ----------
+select mh_board_card('{"road":true}', '{"road":[{"t":"قراءة","m":600}],"tasks":["سر"]}');
+select (select x->>'id' from jsonb_array_elements(mh_board()->'rows') x where (x->>'me')::boolean) as oid \gset
+select mh_note('{"kind":"bug","stars":4,"parts":{"what":"الزر لا يعمل","want":"يفتح"},"place":{"tab":"tasks","name":"إنجاز","x":10,"evil":"z"},"dev":"iPhone"}');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2';
+select tt.t(mh_took('board', :'oid', array['قراءة', ' ']) and not mh_took('board', gen_random_uuid(), array['x']) and not mh_took('board', :'oid', array['']), 'taking a stop is recorded');
+select tt.t(tt.bad('select mh_admin_report(current_date, current_date)') and tt.bad('select mh_admin_live()') and tt.bad('select mh_admin_people(''{}'')') and tt.bad('select mh_admin_give(null, null, null, '''', ''now'')') and tt.bad('select mh_admin_note_set(1, ''ok'', 50)') and tt.bad('select mh_admin_drop(''code'', ''1'')') and tt.bad('select mh_admin_user(gen_random_uuid())') and tt.bad('select mh.activate(gen_random_uuid(), null, ''gift'', '''')'), 'user cannot use the new admin calls');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+select tt.t(mh_me()->'takes'->0->>'what' = 'قراءة' and mh_me()->'takes'->0->>'name' like 'سائر %' and (mh_me()->'takes')::text not like '%@%', 'owner learns what was taken and by which board name');
+select mh_seen(); select tt.t(mh_me()->'takes' = '[]', 'seen once'); select mh_beat(5000, 'iPhone', '8.0'); select mh_beat(5000, 'iPhone', '8.0');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select (x->>'id')::bigint as nid from jsonb_array_elements(mh_admin_notes()) x where x->>'kind' = 'bug' limit 1 \gset
+select tt.t((mh_admin_user('00000000-0000-0000-0000-0000000000c1')->>'sec')::int <= 20, 'minutes follow the server clock');
+select tt.t(exists (select 1 from jsonb_array_elements(mh_admin_notes()) x where x->'place' = '{"tab":"tasks","name":"إنجاز","x":10}' and x->'parts'->>'want' = 'يفتح'), 'note keeps its place and parts, nothing else');
+select mh_admin_note_set(:nid, 'ok', 50, 'شكراً'); select mh_admin_note_set(:nid, 'done', 50); select mh_admin_note_set(:nid, 'done', 30);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+select tt.t((mh_me()->>'bonus')::int = 30 and jsonb_array_length(mh_me()->'gifts') = 1 and mh_my_notes()->0->>'reply' = 'شكراً', 'approved note gives points once');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select tt.t(mh_admin_give(array['00000000-0000-0000-0000-0000000000c1']::uuid[], array['New@x.io', 'w@x.io', 'bad'], 30, 'هدية', 'code') = '{"done":2,"waiting":1}', 'codes for a person and by email');
+select mh_admin_give(array['00000000-0000-0000-0000-0000000000c3']::uuid[], null, null, 'هدية', 'now');
+select tt.t(mh_admin_people('{"f":"free"}')::text like '%z@x.io%' and mh_admin_people('{"f":"trial"}')::text not like '%z@x.io%' and mh_admin_people('{"f":"paid","q":"z@"}')->>'n' = '1' and (mh_admin_report(current_date - 6, current_date)->>'acts')::int >= 2 and jsonb_array_length(mh_admin_report(current_date - 6, current_date)->'days') between 6 and 7, 'segments and report');
+select tt.t((mh_admin_live()->>'online')::int >= 3 and mh_admin_user('00000000-0000-0000-0000-0000000000c3')->>'by' = 'gift' and mh_admin_user('00000000-0000-0000-0000-0000000000c1')::text not like '%ورد%', 'live and detail carry counts, never titles');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select mh_me()->'codes'->0->>'c' as gc \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2'; select tt.t(mh_redeem(:'gc') @> '{"why":"bad"}' and mh_me()->'codes'->0->>'c' <> :'gc', 'a personal code works only for its owner');
+reset role; delete from mh.tries; set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1'; select tt.t(mh_redeem(:'gc') @> '{"ok":true}' and mh_me()->'codes' = '[]' and mh_me()->>'by' = 'gift', 'owner activates it');
+reset role; insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000c9', 'new@x.io', now()); set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c9'; select tt.t(mh_me() @> '{"plan":"paid","by":"gift"}', 'a waiting email is active on first sign-in');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad'; select mh_admin_drop('note', :'nid'); select mh_admin_drop('code', (mh_admin_codes()->'codes'->0->>'id')); select tt.t(mh_admin_codes()->'waiting' = '[]' and not exists (select 1 from jsonb_array_elements(mh_admin_notes()) x where (x->>'id')::bigint = :nid), 'admin can delete'); select mh_admin_drop('user', '00000000-0000-0000-0000-0000000000c9'); select tt.t(mh_admin_people('{"q":"new@"}')->>'n' = '0', 'and delete an account');
 reset role;
 select tt.t(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('mh') and has_function_privilege('authenticated', p.oid, 'execute')) and not exists (select 1 from pg_proc p where p.proname like 'mh\_%' and has_function_privilege('anon', p.oid, 'execute')), 'no internal or anonymous access');
 select tt.t((select bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'mh' and c.relkind = 'r'), 'RLS on every table');

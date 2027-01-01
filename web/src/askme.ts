@@ -1,12 +1,13 @@
 /** أسئلة تنتظر جواباً: الوضوء، ثم الصلاة، ثم الأذكار. اللوحة لا تُغلق إلا بجواب، ولو كان «ذكّرني بعد قليل». */
-import { canWrite, isDemo, pref } from './store.ts';
+import { canWrite, get, isDemo, patch, pref } from './store.ts';
+import { habitFull, taskDone } from './act.ts';
 import { deenOn, sunOf } from './day.ts';
 import { prayed } from './rise.ts';
 import { pname, PRAYERS } from './sky.ts';
 import { deenMark, deenOpen, dname } from './deen.ts';
 import { answer, jumuaToday, pray, prayTap } from './worship.ts';
 import { L, mins, t12, fromMins, today } from './util.ts';
-import { $, ic, sheet, sheetOpen, type Sheet } from './ui.ts';
+import { $, ic, sheet, sheetOpen, toast, type Sheet } from './ui.ts';
 import { play } from './sound.ts';
 export type Q = { k: 'wudu' | 'pray'; p: string } | { k: 'dhk'; p: 'am' | 'pm' | 'sl' };
 const nowM = (): number => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -37,6 +38,7 @@ export function askNow(all = false): boolean {
 export const asking = (): boolean => !!cur;
 /** زر داخل الإشعار نفسه: #do=w1:2026-12-26:a */
 export function doHash(): boolean {
+  const z = location.hash.match(/^#do=(td|tl|hd):([\w-]{1,60}):?(\d{4}-\d\d-\d\d)?$/); if (z) { history.replaceState(null, '', '/'); if (isDemo() || !canWrite()) return false; const id = z[2], t = get('task', id), n = new Date(Date.now() + 30 * 6e4); if (z[1] === 'td') { if (t && !t.done) taskDone(id); } else if (z[1] === 'tl') { if (t && !t.done) { const len = t.at && t.to && t.to > t.at ? mins(t.to) - mins(t.at) : 0, a = n.getHours() * 60 + n.getMinutes(); patch('task', id, { d: today(), at: fromMins(a), to: len ? fromMins(Math.min(1439, a + len)) : undefined, rem: 0 }); toast(L(`أذكّرك بها ${t12(fromMins(a))}`, `I will remind you at ${t12(fromMins(a))}`)); } } else if (get('habit', id) && z[3]) habitFull(id, z[3]); return true; }
   const m = location.hash.match(/^#do=(w1|w2|p1|d1):(\d{4}-\d\d-\d\d):(f|d|a|m|i|am|pm|sl)$/); if (!m) { if (location.hash === '#ask') { history.replaceState(null, '', '/'); unsnooze(); return askNow(true); } return false; } history.replaceState(null, '', '/'); if (isDemo() || !canWrite() || m[2] !== today()) return false;
   if (m[1] === 'd1' && m[3].length === 2) deenMark(m[2], m[3], true); else if (m[3].length === 1) { if (m[1] === 'p1') { if (!prayed(m[2])[m[3]]) pray(m[2], m[3]); } else if (!prayed(m[2])['w' + m[3]]) answer(m[3], m[1] === 'w1' ? 1 : 2); } return true;
 }

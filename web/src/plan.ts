@@ -15,6 +15,8 @@ export const pickGoal = (id: string): void => { cur = id; };
 export const setMon = (m: number): void => { mon = Math.max(0, Math.min(11, m)); };
 export const curMonth = (): number => mon;
 /** ما أُنجز لهذا الهدف في كل يوم: مهامه، وأقسامه المكتملة، وما سُجّل من رقمه أو عادته */
+/** أيام السنة التي عمل فيها لأي هدف */
+export const litAll = (): number => { const s = new Set<string>(); for (const g of all('goal')) for (const d of litDays(g).keys()) s.add(d); return s.size; };
 export function litDays({ id, d: g }: G): Map<string, string[]> {
   return memo('lit:' + id, () => { const M = new Map<string, string[]>(), put_ = (d: string, t: string): void => { const x = M.get(d); if (x) { if (!x.includes(t)) x.push(t); } else M.set(d, [t]); }, Y = String(g.y);
     for (const x of all('task')) if (x.d.goal === id && x.d.done) { const d = x.d.d && x.d.d <= today() ? x.d.d : ymd(new Date(x.d.done)); if (d.startsWith(Y)) put_(d, x.d.t); }

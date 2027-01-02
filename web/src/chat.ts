@@ -1,7 +1,7 @@
 /** مساعد نَيْسَب: محادثة قصيرة وزر صوت. يجيب من بياناتك على الجهاز، ويضيف بعد أن تراجع ما فهمه. */
 import { all, get, isDemo, patch, pref, put, reader, snapshot } from './store.ts';
 import type { Habit } from './model.ts';
-import { best, split, understand, type Ctx, type HabitPlan, type Intent, type TaskPlan } from './assist.ts';
+import { best, fromSpeech, split, understand, type Ctx, type HabitPlan, type Intent, type TaskPlan } from './assist.ts';
 import { habitAdd, habitFull, taskDone } from './act.ts';
 import { pray } from './worship.ts';
 import { avg, bedAt, habits, habitsOn, late, score, stops, sunOf, tasksOn } from './day.ts';
@@ -84,7 +84,7 @@ export function chat(voice = false, first = '', write?: () => void): void {
   const pulse = (): void => { if (!s.el.isConnected || !talk) return; const v = orb.dataset.k === 'talk' ? loud() : lev; lev *= 0.9; pic.style.setProperty('--lv', v.toFixed(3)); raf = requestAnimationFrame(pulse); }; let lev = 0;
   const leave = (): void => { talk = false; cancelAnimationFrame(raf); ear?.cancel(); ear = null; hush(); s.el.classList.remove('talking'); state(''); };
   const last = (): Msg | undefined => { const m = log[log.length - 1]; return m?.card && !m.used ? m : undefined; };
-  const hear = (): void => { hush(); wakeVoice(); warmUp(); if (!talk) { talk = true; s.el.classList.add('talking'); cancelAnimationFrame(raf); pulse(); } ear?.cancel(); snd.play('rec'); state('hear', L('أسمعك…', 'Listening…')); ear = listen({ live: t => { say_.textContent = t; }, level: v => { lev = Math.max(lev, v); }, think: () => { snd.play('recoff'); state('think', L('أفكر…', 'One moment…')); }, done: t => { ear = null; miss = 0; void turn(t); }, fail: w => { ear = null; if (!talk) return; if (++miss > 1) { leave(); log.push({ h: w }); draw(); if (!canListen()) inp.focus(); return; } state('talk', w); void speak(w).then(() => { if (talk) hear(); }); } }); if (!ear) leave(); };
+  const hear = (): void => { hush(); wakeVoice(); warmUp(); if (!talk) { talk = true; s.el.classList.add('talking'); cancelAnimationFrame(raf); pulse(); } ear?.cancel(); snd.play('rec'); state('hear', L('أسمعك…', 'Listening…')); ear = listen({ live: t => { say_.textContent = t; }, level: v => { lev = Math.max(lev, v); }, think: () => { snd.play('recoff'); state('think', L('أفكر…', 'One moment…')); }, done: t => { ear = null; miss = 0; void turn(fromSpeech(t)); }, fail: w => { ear = null; if (!talk) return; if (++miss > 1) { leave(); log.push({ h: w }); draw(); if (!canListen()) inp.focus(); return; } state('talk', w); void speak(w).then(() => { if (talk) hear(); }); } }); if (!ear) leave(); };
   const YES = /^(?:نعم|اي|إي|ايه|إيه|أيوه|ايوه|بلى|أضف|اضف|أضفها|اضفها|ضيف|ضيفها|تمام|زين|أوكي|اوكي|اوك|صح|اعتمد|اعتمدها|احفظ|أكيد|اكيد|yes|yeah|add|ok|sure|save)(?:\s|$|[،.!])/i, NO = /^(?:لا|لأ|كلا|ألغ|الغ|إلغاء|الغاء|مو|no|cancel)(?:\s|$|[،.!])/i, BYE = /^(?:خلص|خلاص|كافي|كفاية|شكرا|شكراً|مع السلامة|توقف|اسكت|سلام|bye|stop|thanks|thank you)(?:\s|$|[،.!])/i;
   const turn = async (t: string): Promise<void> => {
     const p = last(); let out = '', bye = false;

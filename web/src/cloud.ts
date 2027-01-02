@@ -3,7 +3,7 @@ import { AuthClient } from '@supabase/auth-js';
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined, KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
 /** مكتبة الدخول وحدها، والدوال نطلبها بأنفسنا: يُحمَّل ربع ما كان */
 export const sb: { auth: InstanceType<typeof AuthClient> } | null = URL_ && KEY ? { auth: new AuthClient({ url: `${URL_}/auth/v1`, headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, storageKey: 'mh_auth', flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }) } : null;
-export interface Me { admin: boolean; name: string; plan: 'trial' | 'paid' | 'stopped'; write: boolean; until: string | null; vapid: string | null; sarh?: boolean; by?: string; board?: string | null; bonus?: number; gifts?: Array<{ pts: number; why: string }>; takes?: Array<{ name: string; what: string; at: string }>; codes?: Array<{ c: string; days: number | null }> }
+export interface Me { admin: boolean; name: string; plan: 'trial' | 'paid' | 'stopped'; write: boolean; until: string | null; vapid: string | null; sarh?: boolean; by?: string; board?: string | null; bonus?: number; gifts?: Array<{ pts: number; why: string }>; takes?: Array<{ name: string; what: string; at: string }>; codes?: Array<{ c: string; days: number | null }>; gift?: { msg?: string; days: number | null } }
 export const VER = '9.0';
 export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!sb) throw new Error('no_server');

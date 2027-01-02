@@ -2,7 +2,7 @@
 import { all, del, get, log, logId, patch, pref, put, reader, setLog, setPref, snapshot } from './store.ts';
 import type { Habit, Renew, Task } from './model.ts';
 import { met, periodStart } from './habit.ts';
-import { add, addMonths, L, mins, num, today, uid } from './util.ts';
+import { add, addMonths, dow, L, mins, num, today, uid } from './util.ts';
 import { confetti, fx, keypad, memoSheet, toast, vibe } from './ui.ts';
 import { habitScore, lateBy, score, SLACK, slotOn } from './day.ts';
 import { askLate } from './late.ts';
@@ -16,7 +16,7 @@ export function taskDone(id: string): void { if (id.includes('~')) return;
   if (t.done) { if (patch('task', id, { done: undefined, on: undefined, why: undefined })) mark(id, t, false); return; }
   if (!patch('task', id, { done: Date.now(), sub: t.sub?.map(s => ({ ...s, x: s.x || Date.now() })) })) return; mark(id, t, true); vibe();
   // المتكررة: ننشئ الموعد التالي، ونتجاوز ما فات منه
-  if (t.rep && t.d) { let n = t.d; do n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); while (n <= today() && n <= t.d); while (n < today()) n = t.rep === 'd' ? add(n, 1) : t.rep === 'w' ? add(n, 7) : addMonths(n, 1, t.day || +t.d.slice(8)); put('task', nid, { ...t, u: undefined, d: n, day: t.day || +t.d.slice(8), done: undefined, on: undefined, why: undefined, sub: t.sub?.map(s => ({ t: s.t })) }); }
+  if (t.rep && t.d) { const wd = t.rep === 'w' && t.wd?.length ? t.wd : null, nx = (x: string): string => { if (wd) { let y = add(x, 1); for (let i = 0; i < 7 && !wd.includes(dow(y)); i++) y = add(y, 1); return y; } return t.rep === 'd' ? add(x, 1) : t.rep === 'w' ? add(x, 7) : addMonths(x, 1, t.day || +t.d!.slice(8)); }; let n = nx(t.d); while (n < today()) n = nx(n); put('task', nid, { ...t, u: undefined, d: n, day: t.day || +t.d.slice(8), done: undefined, on: undefined, why: undefined, sub: t.sub?.map(s => ({ t: s.t })) }); }
   toast(L('أُنجزت', 'Done'), back); party(was, t.d || ''); const l = lateBy(get('task', id)!); if (l !== null && l > SLACK) askLate('task', id, t.d!);
 }
 /** القسم يكتمل حين تكتمل كل دروسه، أو حين تكون هذه المهمة هي القسم نفسه */

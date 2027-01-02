@@ -9,11 +9,11 @@ function count(e: HTMLElement, from = 0): void {
 /** النص مع عنوانه مفتاح: الرقم نفسه لا يعدّ من جديد مع كل رسم */
 const key = (e: HTMLElement): string => `${e.textContent}|${e.nextElementSibling?.textContent || e.parentElement?.className || ''}`;
 const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(xs => { for (const x of xs) if (x.isIntersecting) { io!.unobserve(x.target); const e = x.target as HTMLElement, k = key(e); if (!seen.has(k)) { seen.add(k); count(e); } } }, { threshold: 0.4 });
-const SEL = '[data-up],.nums b,.mep-a b,.kp b,.sub-d>b,.lv>b,.bl strong';
+const SEL = '[data-up],.nums b,.mep-a b,.kp b,.sub-d>b,.lv>b,.bl strong,.ag > .card > b,.tl1 strong,.uc .pt';
 const scan = (n: ParentNode & Node): void => { if (n instanceof Element && n.matches(SEL)) io?.observe(n); n.querySelectorAll?.(SEL).forEach(e => io?.observe(e)); };
 const figs = (n: Element): HTMLCanvasElement[] => [...n.querySelectorAll<HTMLCanvasElement>('canvas[data-fig]')];
 export const forgetCounts = (): void => seen.clear();
 export function live(): void {
   if (!io) return; new MutationObserver(xs => { const F: HTMLCanvasElement[] = [], still = calm(); for (const x of xs) x.addedNodes.forEach(n => { if (n instanceof Element) { F.push(...figs(n)); if (!still) scan(n); } }); if (F.length) void import('./stage.ts').then(m => m.paintFigs(F)); }).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener('pointerover', e => { if (calm() || e.pointerType !== 'mouse') return; const c = (e.target as Element).closest?.('.nums>div,.mep-a>div,.kp,.pl0,.bl li,.sts .ring'); if (!c || c.contains(e.relatedTarget as Node)) return; const b = c.querySelector<HTMLElement>(SEL); if (b) count(b, 0.6); });
+  document.addEventListener('pointerover', e => { if (calm() || e.pointerType !== 'mouse') return; const c = (e.target as Element).closest?.('.nums>div,.mep-a>div,.kp,.pl0,.bl li,.sts .ring,.ag>.card,.tl1'); if (!c || c.contains(e.relatedTarget as Node)) return; const b = c.querySelector<HTMLElement>(SEL); if (b) count(b, 0.6); });
 }

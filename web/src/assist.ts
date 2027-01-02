@@ -10,6 +10,8 @@ export type Intent =
   | { k: 'task'; x: TaskPlan; sure: boolean } | { k: 'buy'; xs: string[]; d?: string; at?: string } | ({ k: 'habit' } & HabitPlan)
   | { k: 'goal'; t: string; val?: number; unit?: string } | { k: 'log'; q: string; n?: number } | { k: 'pray'; p: string } | { k: 'move'; q: string; d?: string; at?: string } | { k: 'ask'; a: Ask; d?: string; p?: string; q?: string; span?: Span } | { k: 'none' };
 /** للمقارنة فقط: بلا تشكيل ولا همزات ولا «ال» */
+/** تنظيف ناتج تحويل الكلام قبل فهمه: يحذف تكرار الكلمة الملتصقة وكلمة تردّد في البداية. للصوت فقط. */
+export const fromSpeech = (s: string): string => { const w = s.replace(/\s+/g, ' ').trim().split(' '), o: string[] = []; for (const x of w) { if (o.length && o[o.length - 1] === x && x.length > 1) continue; o.push(x); } return o.join(' ').replace(/^(?:يعني|طيب|اها|اه+|امم+|ام+|همم+|اوك(?:ي)?|okay|ok|um+|uh+|erm)\s+/i, '').trim(); };
 export const norm = (s: string): string => digits(s).toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[؟?!.،,:«»"]/g, ' ').replace(/(^|\s)(?:وال|بال|لل|ال)(?=\S{2})/g, '$1').replace(/\s+/g, ' ').trim();
 const STOP = new Set('من في على الي عن مع ان هذا هذه لي يا انا قد اليوم'.split(' '));
 const stem = (w: string): string => w.replace(/^(?:و|ب|ل|ف)(?=\S{3})/, '').replace(/(?:ات|ين|ون|ها|هم|ي|ه)$/, '').slice(0, 4);

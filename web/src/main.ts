@@ -3,15 +3,17 @@ import './style.css';
 import './v8.css';
 import './v9.css';
 import { hasGoogle, installed, platform, rpc, sb, type Me } from './cloud.ts';
+import { giftCard, markGiftSeen } from './gift.ts';
 import { canWrite, get, isDemo, onChange, onFull, onLocked, onSync, open, openDemo, pref, reader, setPref, setWrite, state, sync } from './store.ts';
 import { $, $$, closeAll, ic, sheet, sheetOpen, swipes, toast } from './ui.ts';
 import { num, add, clamp, esc, getLang, L, setWeekStart, today } from './util.ts';
 import { dayEnd } from './night.ts';
 import { record, type Into } from './say.ts';
 import { askNow, doHash } from './askme.ts';
+import { checkArrivals } from './arrive.ts';
 import { calSheet, cruise, endTour, follow, free, guesting, visitRoad, playDay, paintSky, pathDraw, pathHTML, step, tick, toNow, walkTo, type Per } from './path.ts';
 import { compose } from './compose.ts';
-import { addSub, drags, setView, pullLate, moreTap, subDone, taskDel, taskSheet, taskTomorrow, tasksHTML } from './tasks.ts';
+import { addSub, drags, setView, setDone, pullLate, moreTap, subDone, taskDel, taskSheet, taskTomorrow, tasksHTML } from './tasks.ts';
 import { habitForm, habitFull, habitNew, habitQuick, habitReset, habitSheet, habitsHTML, habitSkip, orderSheet, ready, setMonth, shiftMonth, statSheet, type HTab } from './habits.ts';
 import { goalForm, moveLate, stepSheet, tickStep } from './vision.ts';
 import { daySheet, pickGoal, setMon, startTopic, topicSheet, visionHTML } from './plan.ts';
@@ -38,7 +40,7 @@ import { snd } from './ui.ts';
 import { deenOpen } from './deen.ts';
 import { missSheet } from './miss.ts';
 import { riseNews, salah, worship, wuduBar, wuduTap } from './worship.ts';
-import { boardHTML, boardLog, setDay, joinBoard, leaveBoard, loadBoard, onBoard, profile, ptsSheet, pushSoon, setSpan, showSheet, takeRoad } from './board.ts';
+import { boardHTML, setDay, pickDay, joinBoard, leaveBoard, loadBoard, onBoard, profile, ptsSheet, pushSoon, setSpan, showSheet, takeRoad } from './board.ts';
 import { familyHTML, familySoon, famTap, inbox, loadFamily, onFamily } from './family.ts';
 import { guide, hasGuide } from './guide.ts';
 import { gate } from './gate.ts';
@@ -47,7 +49,7 @@ import { chalHTML, chalTap } from './challenge.ts';
 import { rafiq } from './rafiq.ts';
 import { VER } from './cloud.ts';
 import type { LT } from './lab.ts';
-import { cue, wakeVoice } from './speak.ts';
+import { cue, voiceOn, wakeVoice, warmUp } from './speak.ts';
 import { brief } from './brief.ts';
 import { watchMic } from './dictate.ts';
 import { photoRow, pickPhoto } from './face.ts';
@@ -106,9 +108,9 @@ const hereKind = (): Into => (S.tab === 'habits' ? 'habit' : S.tab === 'vision' 
 /** تختار أولاً أين يذهب ما تضيفه، ثم بالكتابة أو بالميكروفون */
 function openHold(): void { if ($('#hold')) return; held = true; play('open'); try { navigator.vibrate?.(14); } catch { /* */ } const e = document.createElement('div'), h = hereKind(); e.id = 'hold'; e.setAttribute('role', 'menu'); e.innerHTML = `<p>${L('ماذا تضيف؟', 'What are you adding?')}</p>${KINDS().sort((a, b) => +(b[0] === h) - +(a[0] === h)).map(([k, i, t, w]) => `<div class="${k === h ? 'cur' : ''}"><button type="button" role="menuitem" data-a="h-text" data-v="${k}">${ic(i)}<span><b>${t}</b><small>${w}</small></span></button><button type="button" role="menuitem" class="hm" data-a="h-voice" data-v="${k}" aria-label="${L(`${t} بالصوت`, `${t} by voice`)}">${ic('mic')}</button></div>`).join('')}`; $('#dock')!.append(e); $('#fab')!.classList.add('on'); $('button', e)!.focus({ preventScroll: true }); try { localStorage.setItem('mh_held', '1'); } catch { /* */ } }
 function holdFab(): void { const f = $('#fab')!; let t = 0; f.addEventListener('pointerdown', () => { held = false; clearTimeout(t); t = window.setTimeout(openHold, 420); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) f.addEventListener(k, () => clearTimeout(t)); f.addEventListener('contextmenu', e => { e.preventDefault(); openHold(); }); f.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ContextMenu') { e.preventDefault(); openHold(); } }); }
-document.addEventListener('pointerdown', () => wakeVoice(), { once: true, capture: true }); document.addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#hold,#fab')) closeHold(); }); addEventListener('keydown', e => { if (e.key === 'Escape' && $('#hold')) { closeHold(); $('#fab')?.focus(); } });
+document.addEventListener('pointerdown', () => { wakeVoice(); if (voiceOn() && !isDemo()) warmUp(); }, { once: true, capture: true }); document.addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#hold,#fab')) closeHold(); }); addEventListener('keydown', e => { if (e.key === 'Escape' && $('#hold')) { closeHold(); $('#fab')?.focus(); } });
 const write = (k: Into = hereKind()): void => { if (k === 'habit') habitNew(); else if (k === 'goal') goalNew(S.tab === 'vision' ? S.year : +today().slice(0, 4)); else if (k === 'sub') subSheet(null); else if (k === 'buy') { S.rtab = 'buy'; go('remind'); $<HTMLInputElement>('.quick input')?.focus(); } else if (k === 'day') moodSheet(today()); else compose(S.tab === 'path' || S.tab === 'tasks' ? (S.day < today() ? today() : S.day) : today()); };
-function startApp(): void { closeAll(); document.body.classList.remove('gate'); setWeekStart(pref().ws ?? 6); const h = location.hash.slice(1); if (h === 'remind' || TABS.some(t => t[0] === h)) S.tab = h as Tab; if (S.tab === 'board') { void loadBoard(); void loadFamily(); } shell(); go(S.tab); forget(); watchStars(+today().slice(0, 4)); if (!isDemo() && !pref().city && !habits(true).length && !habits().length && canWrite()) welcome(); else if (!sarhLink(() => void refresh())) { pendingJoin(); if (!isDemo() && !sheetOpen() && canWrite() && !doHash() && !askNow() && !news() && !riseNews()) void askPush(); } setNick(me?.name || ''); sarhKit(); }
+function startApp(): void { closeAll(); document.body.classList.remove('gate'); setWeekStart(pref().ws ?? 6); const h = location.hash.slice(1); if (h === 'remind' || TABS.some(t => t[0] === h)) S.tab = h as Tab; if (S.tab === 'board') { void loadBoard(); void loadFamily(); } shell(); go(S.tab); forget(); setTimeout(() => { if (booted && !document.hidden) checkArrivals(); }, 4000); watchStars(+today().slice(0, 4)); if (!isDemo() && !pref().city && !habits(true).length && !habits().length && canWrite()) welcome(); else if (!sarhLink(() => void refresh())) { pendingJoin(); if (!isDemo() && !sheetOpen() && canWrite() && !doHash() && !askNow() && !news() && !riseNews()) void askPush(); } setNick(me?.name || ''); sarhKit(); }
 
 /* ---------- أول مرة ---------- */
 function welcome(): void {
@@ -128,14 +130,14 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'tab': if (v === 'path' && S.tab === 'path' && guesting()) { visitRoad(null); return draw(); } if (performance.now() - navAt < 600) return; if (S.tab !== v) return go(v as Tab); if (v !== 'path') return scrollTo({ top: 0, behavior: 'smooth' }); if (S.day !== today() || S.per !== 'day') { S.day = today(); S.per = 'day'; draw(); } return toNow();
     case 'settings': return settings(me, mail); case 'chat': if (held) { held = false; return; } closeHold(); if (!localStorage.getItem('mh_held')) { localStorage.setItem('mh_held', '1'); toast(L('اضغط «رفيق» مطولاً لتضيف بالصوت أو بالكتابة', 'Hold “Rafiq” to add by voice or text')); } return chat(false, '', () => openHold()); case 'h-voice': closeHold(); return record(v as Into); case 'h-text': closeHold(); return write(v as Into); case 'guide': return guide(); case 'pts': return ptsSheet(); case 'cal': return calSheet(p => { S.per = p; draw(); }, () => { S.day = today(); draw(); toNow(); }, S.day); case 'worship': return worship(); case 'miss': return missSheet((x, y) => { if (x === 'pray') salah(today(), y); else if (x === 'task') taskSheet(y); else if (x === 'habit') habitSheet(y, today()); else { S.rtab = x as RTab; go('remind'); } }); case 'tonow': return toNow(); case 'wdu': return wuduTap(k, +v);
-    case 'todo': if (b.dataset.r) S.rtab = b.dataset.r as RTab; return S.tab === v ? draw() : go(v as Tab); case 'ch-pick': case 'ch-add': return chalTap(a, v, k, t => { for (let c = 0; c < 4; c++) for (let i = 0; i < 12; i++) { try { const h = ready(c, i); if (h.t === t) return h; } catch { break; } } return { ...ready(3, 0), t, e: '🌟', goal: 1, unit: L('مرة', 'time'), gest: 'done' }; }); case 'bt': S.bt = v as 'board'; draw(); if (v === 'fam') void loadFamily(); return scrollTo(0, 0); case 'bd-p': return void profile(v); case 'bd-show': return showSheet(); case 'fm-take': case 'fm-c': case 'fm-m': case 'fm-k': case 'fm-yes': case 'fm-no': case 'fm-send': return void famTap(a, v, b.dataset.c || ''); case 'rd-take': return void takeRoad(v); case 'live': return toast(onN ? L(`${num(onN)} يستعملون نَيْسَب الآن${state === 'ok' ? '، وكل شيء عندك محفوظ' : ''}`, `${onN} using Naysab now`) : ($('#sync') as HTMLElement)?.title || '', undefined, 'user'); case 'brief': return brief(S.day, b); case 'bd-day': return setDay(v); case 'bd-log': return void boardLog(); case 'g-out': visitRoad(null); return go('board'); case 'g-none': return; case 'g-take': { const G = guesting(); if (!G) return; if (!G.take) return; return +v < 0 ? G.take(-1) : walkTo(b, () => G.take!(+v)); } case 'bd-span': return setSpan(v); case 'bd-re': return void loadBoard(); case 'bd-join': return joinBoard(); case 'bd-out': return void leaveBoard();
+    case 'todo': if (b.dataset.r) S.rtab = b.dataset.r as RTab; return S.tab === v ? draw() : go(v as Tab); case 'ch-pick': case 'ch-add': return chalTap(a, v, k, t => { for (let c = 0; c < 4; c++) for (let i = 0; i < 12; i++) { try { const h = ready(c, i); if (h.t === t) return h; } catch { break; } } return { ...ready(3, 0), t, e: '🌟', goal: 1, unit: L('مرة', 'time'), gest: 'done' }; }); case 'bt': S.bt = v as 'board'; draw(); if (v === 'fam') void loadFamily(); return scrollTo(0, 0); case 'bd-p': return void profile(v); case 'bd-show': return showSheet(); case 'fm-take': case 'fm-c': case 'fm-m': case 'fm-k': case 'fm-yes': case 'fm-no': case 'fm-send': return void famTap(a, v, b.dataset.c || ''); case 'rd-take': return void takeRoad(v); case 'live': return toast(onN ? L(`${num(onN)} يستعملون نَيْسَب الآن${state === 'ok' ? '، وكل شيء عندك محفوظ' : ''}`, `${onN} using Naysab now`) : ($('#sync') as HTMLElement)?.title || '', undefined, 'user'); case 'brief': return brief(S.day, b); case 'bd-day': return setDay(v); case 'bd-pick': return pickDay(v); case 'bd-today': return pickDay(today()); case 'g-out': visitRoad(null); return go('board'); case 'g-none': return; case 'g-take': { const G = guesting(); if (!G) return; if (!G.take) return; return +v < 0 ? G.take(-1) : walkTo(b, () => G.take!(+v)); } case 'bd-span': return setSpan(v); case 'bd-re': return void loadBoard(); case 'bd-join': return joinBoard(); case 'bd-out': return void leaveBoard();
     case 'tg-new': return newCircle(); case 'tg-join': return joinSheet(); case 'tg-inv': return void invite(b.dataset.c!); case 'tg-set': return circleSet(b.dataset.c!); case 'tg-add': return addShared(b.dataset.c!); case 'tg-take': return takeHabit(b.dataset.c!, id); case 'tg-ch': return void cheer(b.dataset.c!, id, v); case 'leave': location.replace('/'); return;
     case 'tour': return playDay(); case 'place': return citySheet(() => draw()); case 'per': endTour(); S.per = v as Per; return draw(); case 'mv': endTour(); S.day = step(S.per, S.day, +v); return draw(); case 'now': S.day = today(); return draw();
     case 'day': S.day = v; S.per = 'day'; return draw(); case 'month': S.day = v; S.per = 'month'; draw(); return scrollTo(0, 0);
     case 'tick': if (k === 'habit') { const h = get('habit', id); if (h && met(h, reader(id), S.day)) return habitSheet(id, S.day); } return tick(k, id, S.day);
     case 'stop': return walkTo(b, () => (k === 'pray' ? salah(S.day, id) : k === 'deen' ? deenOpen(id, S.day) : k === 'task' ? taskSheet(id) : k === 'habit' ? habitSheet(id.split('~')[0], S.day) : dayEnd(S.day, k === 'wake')));
     case 'pickday': S.day = v; return draw(); case 'wk': S.day = add(S.day, +v); return draw();
-    case 't-done': return taskDone(id); case 't-sub': return subDone(id, +v); case 't-more': moreTap(id); return draw(); case 'tv': setView(v); return draw(); case 't-new': return compose(S.day < today() ? today() : S.day); case 't-say': return record('task'); case 't-open': return taskSheet(id); case 't-pull': return pullLate(); case 't-tom': return taskTomorrow(id); case 't-del': return taskDel(id);
+    case 't-done': return taskDone(id); case 't-sub': return subDone(id, +v); case 't-more': moreTap(id); return draw(); case 'tv': setView(v); return draw(); case 'tdv': setDone(v); return draw(); case 't-new': return compose(S.day < today() ? today() : S.day); case 't-say': return record('task'); case 't-open': return taskSheet(id); case 't-pull': return pullLate(); case 't-tom': return taskTomorrow(id); case 't-del': return taskDel(id);
     case 'h-new': return habitNew(); case 'h-done': { const h = get('habit', id); return h && met(h, reader(id), S.day) ? habitSheet(id, S.day) : habitFull(id, S.day); }
     case 'h-add': { const h = get('habit', id); return h && h.goal > 1 && h.gest === 'pad' ? habitPad(id, S.day) : habitAdd(id, S.day, h?.gest === 'add' ? h.add : 1); }
     case 'h-skip': return habitSkip(id, S.day); case 'h-reset': return habitReset(id, S.day); case 'h-open': return habitSheet(id, today()); case 'h-stat': return statSheet(id); case 'h-order': return orderSheet();
@@ -154,8 +156,8 @@ let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = window.set
 onChange(() => { if (!booted) return; redraw(); clearTimeout(wT); wT = window.setTimeout(() => watchStars(+today().slice(0, 4)), 60); pushSoon(); familySoon(); $$('.sh').forEach(x => (x as HTMLElement & { refresh?: () => void }).refresh?.()); clearTimeout(sT); sT = window.setTimeout(() => void sendSchedule(), 2500); }); let sT = 0, wT = 0;
 onLocked(() => { if (!isDemo()) stop(); }); onFull(() => toast(L('ذاكرة الجهاز ممتلئة. بياناتك في حسابك، احذف ما لا تحتاجه من المتصفح.', 'Device storage is full.')));
 /** كل دقيقة: السماء والماشي، ومنتصف الليل ينقلك إلى اليوم الجديد */
-setInterval(() => { if (!booted || document.hidden) return; const t = today(); if (t !== S.live) { if (S.day === S.live) S.day = t; S.live = t; redraw(); } else if (S.tab === 'path' && !sheetOpen()) redraw(); askNow(); }, 60000);
-document.addEventListener('visibilitychange', () => { if (!booted || document.hidden) return; const t = today(); if (t !== S.live) { if (S.day === S.live) S.day = t; S.live = t; } redraw(); if (!isDemo()) { void refresh(); void sync(); if (!sheetOpen() && canWrite() && !doHash() && !askNow()) riseNews(); } });
+setInterval(() => { if (!booted || document.hidden) return; const t = today(); if (t !== S.live) { if (S.day === S.live) S.day = t; S.live = t; redraw(); } else if (S.tab === 'path' && !sheetOpen()) redraw(); askNow(); checkArrivals(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!booted || document.hidden) return; const t = today(); if (t !== S.live) { if (S.day === S.live) S.day = t; S.live = t; } redraw(); checkArrivals(); if (!isDemo()) { void refresh(); void sync(); if (!sheetOpen() && canWrite() && !doHash() && !askNow()) riseNews(); } });
 addEventListener('hashchange', () => { if (booted) doHash(); });
 
 /* ---------- الدخول ---------- */
@@ -178,6 +180,7 @@ const sarhKit = (): void => void setTimeout(() => kitStart(() => (isDemo() ? nul
 /** ما وصلك وأنت غائب: نقاط على رأيك، ومن أخذ من مسارك */
 let heardAt = '';
 function heard(m: Me): void {
+  if (m.gift && !sheetOpen() && !document.hidden) {giftCard(m.gift); markGiftSeen(); m.gift = undefined; return; }
   const g = m.gifts || [], t = m.takes || [], k = JSON.stringify([g, t]); if ((!g.length && !t.length) || heardAt === k || sheetOpen() || document.hidden || document.body.classList.contains('pking')) return; heardAt = k; void rpc('mh_seen').catch(() => {});
   if (t.length) { const who = [...new Set(t.map(x => x.name))]; toast(t.length === 1 ? L(`${t[0].name} أخذ منك «${t[0].what}»`, `${t[0].name} took “${t[0].what}” from you`) : L(`${who.slice(0, 2).join(' و')} أخذ من مسارك ${t.length} محطات`, `${who[0]} took ${t.length} stops from your road`), undefined, 'road'); }
   if (g.length) setTimeout(() => { if (!sheetOpen()) thanks('gift', g.reduce((s, x) => s + x.pts, 0)); }, t.length ? 3200 : 0);

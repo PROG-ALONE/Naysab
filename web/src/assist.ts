@@ -2,7 +2,7 @@
 import { parseBuy } from './parse.ts';
 import { buyItems, digits, isBuy, nz, number, quantity, read, toks, unitOf, type Ctx } from './nlp.ts';
 import { add, addMonths, dow, today, weekStart } from './util.ts';
-export interface TaskPlan { t: string; d?: string; at?: string; to?: string; u?: string; p: number; note?: string; sub?: string[]; rem?: number; rep?: 'd' | 'w' | 'm' }
+export interface TaskPlan { amt?: number; unit?: string; t: string; d?: string; at?: string; to?: string; u?: string; p: number; note?: string; sub?: string[]; rem?: number; rep?: 'd' | 'w' | 'm' }
 export interface HabitPlan { t: string; goal: number; unit?: string; days?: number; range?: 'am' | 'noon' | 'pm'; wd?: number[]; per?: 'week' | 'month'; at?: string; said?: boolean }
 export type Ask = 'day' | 'left' | 'pray' | 'score' | 'streak' | 'goals' | 'subs' | 'buy' | 'plan' | 'help' | 'late' | 'did' | 'when' | 'sum' | 'about' | 'best' | 'count' | 'sleep' | 'hi' | 'thanks';
 export interface Span { a: string; b: string; k: 'day' | 'week' | 'month' | 'year' }
@@ -22,9 +22,11 @@ const PR: Array<[RegExp, string]> = [[/^(?:و|ب|ل)?(?:ال)?(?:فجر|صبح)$
 export const prayerIn = (s: string): string | undefined => { for (const t of toks(s)) { const p = PR.find(x => x[0].test(t.n)); if (p) return p[1]; } return undefined; };
 const C0 = (c: Ctx): Ctx & { base: string } => ({ ...c, base: c.base || today() });
 /** يستخرج المهمة وتفاصيلها ووقتها */
+/** «أمشي 7500 خطوة»: كمية تُنجَز بالتدريج. المدد قبل كلمة بعد أو قبل ليست كمية */
+export function amtOf(t: string): { amt?: number; unit?: string } { const m = digits(t).replace(/(\d),(?=\d{3})/g, '$1').match(/(?:^|\s)(\d+(?:\.\d+)?)\s*(خطو[ةه]|خطوات|صفح[ةه]|صفحات|كم|كيلو ?متر|متر|دقيق[ةه]|دقائق|آي[ةه]|آيات|كوب|أكواب|سؤال(?:اً)?|أسئلة|صفح|steps?|pages?|km|minutes?|min|reps)(?=\s|$|[،.])/i); if (!m || +m[1] < 2 || /(?:بعد|قبل|كل)\s+$/.test(t.slice(0, t.indexOf(m[1])))) return {}; return { amt: +m[1], unit: m[2] }; }
 export function taskFrom(raw: string, c: Ctx = {}): TaskPlan {
   const r = read(raw, { now: new Date().getHours() * 60 + new Date().getMinutes(), ...C0(c) });
-  return { t: r.t || raw.trim(), d: r.d, at: r.at, ...(r.to ? { to: r.to } : {}), ...(r.u ? { u: r.u } : {}), p: r.p, ...(r.note ? { note: r.note } : {}), ...(r.sub?.length ? { sub: r.sub } : {}), ...(r.rem !== undefined ? { rem: r.rem } : {}), ...(r.rep ? { rep: r.rep } : {}) };
+  return { t: r.t || raw.trim(), ...amtOf(r.t || raw), d: r.d, at: r.at, ...(r.to ? { to: r.to } : {}), ...(r.u ? { u: r.u } : {}), p: r.p, ...(r.note ? { note: r.note } : {}), ...(r.sub?.length ? { sub: r.sub } : {}), ...(r.rem !== undefined ? { rem: r.rem } : {}), ...(r.rep ? { rep: r.rep } : {}) };
 }
 const NAMES: Array<[RegExp, string]> = [[/^(?:ال)?(?:مشي|امشي|تمشي|نمشي|اتمشي|مشيه)$/, 'المشي'], [/^(?:ال)?(?:جري|ركض|اركض|اجري|هروله|اهرول)$/, 'الجري'], [/^(?:اقرا|اقره|قراءه|قرايه|اقري|القراءه|القرايه|مطالعه|اطالع)$/, 'القراءة'], [/^(?:ادرس|دراسه|الدراسه|اذاكر|مذاكره)$/, 'الدراسة'], [/^(?:اتمرن|تمرين|التمرين|اتدرب|رياضه|الرياضه)$/, 'الرياضة'], [/^(?:اشرب|شرب)(?: (?:ال)?(?:ماء|مي|ماي|مويه|ميه|مويا|مايه|الميه))?$/, 'شرب الماء'], [/^(?:ال)?(?:استغفار|استغفر)(?: الله)?$/, 'الاستغفار'], [/^(?:تامل|اتامل|التامل)$/, 'التأمل']];
 /** «المشي 8500»: الوحدة تُفهم من العادة نفسها */

@@ -1,4 +1,4 @@
-/** من يمشي على المسار: لقطات ثلاثية الأبعاد من Blender (tools/walkers.py)، ولون الثوب والبشرة يُضافان هنا. اللباس محتشم دائماً. */
+/** من يمشي على المسار: لقطات ثلاثية الأبعاد من Blender بأجساد MakeHuman (tools/walkers9.py)، ولون الثوب والبشرة يُضافان هنا. اللباس محتشم دائماً. */
 export interface Who { g: 'm' | 'f'; y?: number; sk?: number; col?: string; fit?: 'a' | 'b'; /** من خلفه، يمشي نحو الأفق */ bk?: boolean }
 export interface Pose { ph: number; sp: number; dir: number; cheer: number; night: number; t: number }
 export const SKINS = ['#F6D3B8', '#E6B48E', '#C68A5E', '#8D5A3A'];
@@ -10,13 +10,13 @@ export const stageOf = (a: number): Stage => (a < 13 ? 'kid' : a < 18 ? 'teen' :
 export const colOf = (w: Who): string => w.col || (robe(w) ? CLOTH[w.g === 'f' ? 7 : 6] : CLOTH[w.g === 'f' ? 2 : 1]);
 export const robe = (w: Who): boolean => { const s = stageOf(ageOf(w)); return s === 'elder' || (w.fit === 'b' && (s === 'adult' || (s === 'kid' && w.g === 'm'))); };
 export const nameOf = (w: Who): string => { const s = stageOf(ageOf(w)); return `${w.g}-${s === 'adult' ? `adult-${w.fit === 'b' ? 'b' : 'a'}` : s === 'kid' && w.g === 'm' && w.fit === 'b' ? 'kid-b' : s}${w.bk ? '-k' : ''}`; };
-const FW = 200, FH = 250, N = 12, FOOT = 0.948, UNIT = 0.8;
+const FW = 280, FH = 350, N = 12, FOOT = 0.948, UNIT = 0.8;
 interface Sheet { day: HTMLCanvasElement; dark: HTMLCanvasElement }
 const got = new Map<string, Sheet | Promise<void>>();
 const img = (s: string): Promise<HTMLImageElement> => { const i = new Image(); i.src = s; return i.decode().then(() => i); };
 const cv = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })!]; };
 async function make(w: Who, key: string): Promise<void> {
-  const n = nameOf(w), [a, b] = await Promise.all([img(`/walk/${n}.webp`), img(`/walk/${n}-m.webp`)]), [day, g] = cv(FW * N, FH), [m, q] = cv(b.width, b.height); g.drawImage(a, 0, 0); q.drawImage(b, 0, 0); const d = q.getImageData(0, 0, m.width, m.height);
+  const n = nameOf(w), [a, b] = await Promise.all([img(`/walk/${n}.webp?9`), img(`/walk/${n}-m.webp?9`)]), [day, g] = cv(FW * N, FH), [m, q] = cv(b.width, b.height); g.drawImage(a, 0, 0); q.drawImage(b, 0, 0); const d = q.getImageData(0, 0, m.width, m.height);
   for (const [ch, col] of [[0, colOf(w)], [1, SKINS[w.sk ?? 1]]] as const) { const e = q.createImageData(m.width, m.height), c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); for (let i = 0; i < e.data.length; i += 4) { e.data[i] = c[0]; e.data[i + 1] = c[1]; e.data[i + 2] = c[2]; e.data[i + 3] = d.data[i + ch]; } q.putImageData(e, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(m, 0, 0, day.width, FH); }
   g.globalCompositeOperation = 'destination-in'; g.drawImage(a, 0, 0); const [dark, k] = cv(day.width, FH); k.drawImage(day, 0, 0); k.globalCompositeOperation = 'source-atop'; k.fillStyle = '#0a1430'; k.fillRect(0, 0, dark.width, FH); got.set(key, { day, dark });
 }

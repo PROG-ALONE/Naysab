@@ -2,16 +2,17 @@
 import { all, del, get, log, logId, patch, pref, put, reader, setLog, setPref, snapshot } from './store.ts';
 import type { Habit, Renew, Task } from './model.ts';
 import { met, periodStart } from './habit.ts';
-import { add, addMonths, L, mins, today, uid } from './util.ts';
+import { add, addMonths, L, mins, num, today, uid } from './util.ts';
 import { confetti, fx, keypad, memoSheet, toast, vibe } from './ui.ts';
-import { habitScore, lateBy, score, SLACK } from './day.ts';
+import { habitScore, lateBy, score, SLACK, slotOn } from './day.ts';
 import { askLate } from './late.ts';
+import { cue } from './speak.ts';
 fx.snd = () => pref().snd !== false; fx.fun = () => pref().fun !== false; fx.pre = u => pref().pre?.[u] || [];
 fx.keep = (u, n) => { const p = { ...pref().pre }; p[u] = [...(p[u] || []), n].sort((a, b) => a - b).slice(-6); setPref({ pre: p }); };
-const party = (before: number | null, d: string): void => { if (d === today() && (before ?? 0) < 1 && score(d) === 1) { confetti(); toast(L('أكملت يومك كله', 'Your whole day is done')); } };
+const party = (before: number | null, d: string): void => { if (d === today() && (before ?? 0) < 1 && score(d) === 1) { confetti(); toast(L('أكملت يومك كله', 'Your whole day is done')); setTimeout(() => void cue('day'), 700); } };
 
-export function taskDone(id: string): void {
-  const t = get('task', id); if (!t) return; const was = score(today()), ids = [id], nid = uid(); if (t.rep) ids.push(nid); if (t.goal) ids.push(t.goal); const back = snapshot(ids);
+export function taskDone(id: string): void { if (id.includes('~')) return;
+  const t = get('task', id); if (!t) return; if (t.amt && !t.done && (t.val || 0) < t.amt) return amtPad(id); const was = score(today()), ids = [id], nid = uid(); if (t.rep) ids.push(nid); if (t.goal) ids.push(t.goal); const back = snapshot(ids);
   if (t.done) { if (patch('task', id, { done: undefined, on: undefined, why: undefined })) mark(id, t, false); return; }
   if (!patch('task', id, { done: Date.now(), sub: t.sub?.map(s => ({ ...s, x: s.x || Date.now() })) })) return; mark(id, t, true); vibe();
   // المتكررة: ننشئ الموعد التالي، ونتجاوز ما فات منه
@@ -21,7 +22,7 @@ export function taskDone(id: string): void {
 /** القسم يكتمل حين تكتمل كل دروسه، أو حين تكون هذه المهمة هي القسم نفسه */
 function mark(id: string, t: Task, on: boolean): void { const g = t.goal && get('goal', t.goal), s = g && g.steps.find(x => x.i === t.step); if (!g || !s) return; const sib = all('task').filter(x => x.d.goal === t.goal && x.d.step === t.step), full = s.task === id || (sib.length > 1 && sib.every(x => x.d.done)); if (on ? full && !s.x : !!s.x) patch('goal', t.goal!, { steps: g.steps.map(x => (x.i === t.step ? { ...x, x: on ? Date.now() : undefined } : x)) }); }
 export function subDone(id: string, i: number): void { const t = get('task', id); if (!t?.sub) return; const sub = t.sub.map((s, k) => (k === i ? { ...s, x: s.x ? undefined : Date.now() } : s)); if (patch('task', id, { sub }) && !t.done && sub.every(s => s.x)) taskDone(id); }
-export function stepDone(gid: string, sid: string): void { const g = get('goal', gid), s = g?.steps.find(x => x.i === sid); if (!g || !s) return; const on = !s.x, t = s.task && get('task', s.task); if (!patch('goal', gid, { steps: g.steps.map(x => (x.i === sid ? { ...x, x: on ? Date.now() : undefined } : x)) })) return; if (t) patch('task', s.task!, { done: on ? Date.now() : undefined }); if (on) { vibe(); if (g.steps.every(x => x.i === sid || x.x)) { confetti(); toast(L(`وصلت إلى هدفك: ${g.t}`, `Goal reached: ${g.t}`)); } } }
+export function stepDone(gid: string, sid: string): void { const g = get('goal', gid), s = g?.steps.find(x => x.i === sid); if (!g || !s) return; const on = !s.x, t = s.task && get('task', s.task); if (!patch('goal', gid, { steps: g.steps.map(x => (x.i === sid ? { ...x, x: on ? Date.now() : undefined } : x)) })) return; if (t) patch('task', s.task!, { done: on ? Date.now() : undefined }); if (on) { vibe(); if (g.steps.every(x => x.i === sid || x.x)) { confetti(); toast(L(`وصلت إلى هدفك: ${g.t}`, `Goal reached: ${g.t}`)); setTimeout(() => void cue('goal'), 700); } } }
 
 const after = (h: Habit, id: string, d: string, wasMet: boolean, was: number | null): void => {
   const ok = met(h, reader(id), d); if (ok && !wasMet) { vibe([10, 40, 14]); const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), l = log(id, d)!; if (l.tm === undefined && d === today()) setLog(id, d, { tm: m }); if (h.memo) setTimeout(() => memoFor(id, d, true), 350); else if (h.at && h.type === 'build' && l.tm === undefined && (d < today() || m - mins(h.at) > SLACK)) askLate('habit', id, d); }
@@ -43,4 +44,8 @@ export function memoFor(id: string, d: string, auto = false): void { const h = g
 export function sleepMark(d: string, k: 'bed' | 'wake', at: number | undefined): void { const id = 's:' + d; put('sleep', id, { ...get('sleep', id), d, [k]: at }); }
 export const nextDate = (s: Renew, from = s.next): string => (s.k === 'w' ? add(from, 7 * s.n) : addMonths(from, (s.k === 'y' ? 12 : 1) * s.n, s.day));
 export function renewed(id: string): void { const s = get('sub', id); if (!s) return; const back = snapshot([id]); let n = nextDate(s); while (n <= today()) n = nextDate(s, n); if (patch('sub', id, { next: n })) { vibe(); toast(L('جُدّد، وسأذكّرك بالموعد القادم', 'Renewed. I will remind you next time'), back); } }
-export const bedOf = (): string => pref().bed || '23:00';
+/** موعد بعينه من مواعيد العادة: يضيء وحده */
+export function habitSlot(key: string, d: string): void { const [id, k] = key.split('~'), i = +k, h = get('habit', id), l = log(id, d); if (!h) return; const n = h.ats?.length || 1, one = h.goal / n, on = Array.from({ length: n }, (_, j) => j).filter(j => slotOn(l, j)), sl = on.includes(i) ? on.filter(j => j !== i) : [...on, i].sort(); habitSet(id, d, sl.length * one, false); setLog(id, d, { sl }); if (!on.includes(i)) vibe(); }
+/** كم أُنجز من مهمة لها كمية. اكتمالها ينجزها، وما دونه يُحسب بنسبته */
+export function taskAmt(id: string, n: number): void { const t = get('task', id); if (!t?.amt) return; const back = snapshot([id]), v = Math.max(0, Math.round(n * 100) / 100); if (v >= t.amt) { patch('task', id, { val: v }); if (!t.done) taskDone(id); return; } if (patch('task', id, { val: v, done: undefined, on: undefined })) { vibe(); toast(L(`سُجّل ${num(v)} من ${num(t.amt)} ${t.unit || ''}`, `${num(v)} of ${num(t.amt)} ${t.unit || ''}`), back); } }
+export function amtPad(id: string): void { const t = get('task', id); if (t?.amt) keypad(t.t, t.unit || '', t.val || '', n => taskAmt(id, n), '#E8912D', [Math.round(t.amt / 2), t.amt]); }

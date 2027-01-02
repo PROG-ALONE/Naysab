@@ -183,3 +183,18 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad'; select mh_ad
 reset role;
 select tt.t(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('mh') and has_function_privilege('authenticated', p.oid, 'execute')) and not exists (select 1 from pg_proc p where p.proname like 'mh\_%' and has_function_privilege('anon', p.oid, 'execute')), 'no internal or anonymous access');
 select tt.t((select bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'mh' and c.relkind = 'r'), 'RLS on every table');
+-- 9.0
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+select tt.t(mh_beat(30, 'iPhone', '9.0') >= 1 and mh_live() >= 1, 'a beat returns how many are online');
+select tt.t(mh_board_join('حيدر') @> '{"ok":true}', 'named');
+select mh_board_card('{"pic":true}', '{"pic":"data:image/webp;base64,AAAA","pc":"data:image/svg+xml;base64,AAAA","lv":2}');
+select tt.t((select count(distinct (x->>'n')) = count(*) from jsonb_array_elements(mh_board()->'rows') x), 'no two people share a rank');
+select tt.t(mh_board_profile((select (x->>'id')::uuid from jsonb_array_elements(mh_board()->'rows') x where (x->>'me')::boolean))->'card' ? 'pic' and not (mh_board()->'rows')::text like '%svg%', 'photo shows when allowed, and only a real image');
+select mh_board_card('{}', '{"pic":"data:image/webp;base64,AAAA","pc":"data:image/webp;base64,AAAA"}');
+select tt.t((mh_board()->'rows')::text not like '%data:image%', 'photo hidden unless allowed');
+select tt.t(jsonb_typeof(mh_board_log(7)) = 'array' and not mh_push_has('https://x') and not mh_push_try('https://x', 'a', 'b'), 'log and push check');
+select tt.t(tt.bad('select mh_admin_person(''00000000-0000-0000-0000-0000000000c1'', current_date, current_date)') and tt.bad('select mh_admin_export(current_date, current_date)'), 'person and export are admin only');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select tt.t((mh_admin_person('00000000-0000-0000-0000-0000000000c1', current_date - 6, current_date) #>> '{p,visits}')::int >= 1 and jsonb_array_length(mh_admin_person('00000000-0000-0000-0000-0000000000c1', current_date - 6, current_date)->'byday') = 7 and jsonb_array_length(mh_admin_export(current_date - 6, current_date)) >= 3, 'admin reads each visit and exports all');
+select tt.t(mh_admin_person('00000000-0000-0000-0000-0000000000c1', current_date - 6, current_date)::text not like '%ورد%', 'still no titles');
+reset role;

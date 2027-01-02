@@ -15,6 +15,9 @@ export function ratio(h: Habit, v: Read, d: string): number {
   return h.goal > 0 ? a / h.goal : a > 0 ? 1 : 0;
 }
 export const met = (h: Habit, v: Read, d: string): boolean => ratio(h, v, d) >= 1;
+/** نصف الهدف فأكثر يحفظ السلسلة ولا يُعدّ فائتاً، وتبقى نسبته كما هي */
+export const HALF = 0.5;
+export const kept = (h: Habit, v: Read, d: string): boolean => met(h, v, d) || (h.type === 'build' && h.per === 'day' && h.goal > 1 && ratio(h, v, d) >= HALF);
 export const over = (h: Habit, v: Read, d: string): boolean => h.type === 'quit' && amount(h, v, d) > h.goal;
 export const alive = (h: Habit, d: string): boolean => d >= h.from && (!h.to || d <= h.to);
 /** أيام الإجازة لا تُحسب على المستخدم ولا تقطع سلسلته */
@@ -54,7 +57,7 @@ export function must(h: Habit, v: Read, d: string): boolean {
 export function runs(h: Habit, v: Read, upto = today()): Array<{ d: string; ok: 0 | 1 | null }> {
   const out: Array<{ d: string; ok: 0 | 1 | null }> = [], now = today();
   const f = flex(h); if (h.per === 'day' && !f) {
-    for (let d = h.from; d <= upto && (!h.to || d <= h.to); d = add(d, 1)) if (due(h, v, d)) out.push({ d, ok: met(h, v, d) ? 1 : v(d)?.skip || d >= now || away(d) ? null : 0 });
+    for (let d = h.from; d <= upto && (!h.to || d <= h.to); d = add(d, 1)) if (due(h, v, d)) out.push({ d, ok: kept(h, v, d) ? 1 : v(d)?.skip || d >= now || away(d) ? null : 0 });
     return out;
   }
   const rest = (a: string, b: string): boolean => { for (let x = a; x <= b; x = add(x, 1)) if (!away(x)) return false; return true; };

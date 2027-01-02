@@ -1,4 +1,6 @@
 /** بيتك آخر الطريق: لوحة واحدة تُغلق بها يومك. ما أنجزت، ونومك وقيلولتك، ومزاجك وكلمة عنه. */
+import { sayIt } from './speak.ts';
+import { briefText } from './brief.ts';
 import { get, log, pref, put, setLog } from './store.ts';
 import { sleepMark } from './act.ts';
 import { habitsOn, prayed, score, sleepLen, sleepOf, tasksOn } from './day.ts';
@@ -30,7 +32,7 @@ export function dayEnd(d: string, wake = false): void {
       <section class="nbx"><h3>${L('كيف كان يومك؟', 'How was your day?')}</h3><div class="moods" role="group" aria-label="${L('التعبير', 'Mood')}">${MOODS.map(m => `<button type="button" data-a="m" data-v="${m}" aria-pressed="${m === mood}">${m}</button>`).join('')}</div><textarea id="sc-m" rows="2" maxlength="1000" placeholder="${L('كلمة عن يومك (اختياري)', 'A line about today (optional)')}">${esc(memo)}</textarea></section>
       ${sleep}
       <section class="nbx"><h3>${ic('home')}${L('نوم هذه الليلة', 'Tonight')}</h3><label class="f"><span>${L('أنام عند', 'Sleeping at')}</span><input type="time" id="sc-t" value="${b1 || (nx?.bed ? hm(new Date(nx.bed)) : '')}"></label>${sl ? `<button type="button" class="rw box" data-a="dk">${ic('moon')}<span>${L('أذكار النوم', 'Sleep adhkar')}</span><b>${pr.sl ? L('قُرئت', 'Read') : counted('sl', d) ? '' : L('للتعوّد', 'practice')}</b>${ic('fwd', 'dir')}</button>` : ''}</section>
-      <div class="row2">${d === t || (d === add(t, -1) && new Date().getHours() < 6) ? `<button type="button" class="btn ghost" data-a="zz">${ic('moon')} ${L('سأنام الآن', 'Sleeping now')}</button>` : ''}<button type="button" class="btn" data-a="sc-ok">${L('حفظ اليوم', 'Save the day')}</button></div>`;
+      ${wake ? '' : `<button type="button" class="rw box" data-a="say">${ic('sound')}<span>${L('اسمع ملخص يومك', 'Hear your day')}</span></button>`}<div class="row2">${d === t || (d === add(t, -1) && new Date().getHours() < 6) ? `<button type="button" class="btn ghost" data-a="zz">${ic('moon')} ${L('سأنام الآن', 'Sleeping now')}</button>` : ''}<button type="button" class="btn" data-a="sc-ok">${L('حفظ اليوم', 'Save the day')}</button></div>`;
   };
   const save = (now?: 'bed' | 'wake'): void => {
     pull(); const old = sleepOf(d), touched = !!old || !!now || wake || b0 !== (pref().bed || '23:00') || w0 !== (pref().wake || '07:00'); if (now === 'wake') w0 = hm(new Date());
@@ -41,6 +43,6 @@ export function dayEnd(d: string, wake = false): void {
   const s = sheet({ title: wake ? L('صباحك', 'Your morning') : L('نهاية يومك', 'End of your day'), cls: 'night', html: `<p class="sl-t">${longDay(d)}، ${hijri(d, pref().hj || 0)}</p>${body()}`, on: (a, b) => {
     const v = b.dataset.v || ''; if (a === 'm') { mood = mood === v ? '' : v; $$('.moods button', s.el).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === mood))); }
     else if (a === 'sc-n') { nap = nap === +v ? -1 : +v; $$('[data-a=sc-n]', s.el).forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.v! === nap))); }
-    else if (a === 'dk') { s.close(); deenOpen('sl', d); } else if (a === 'zz') save('bed'); else if (a === 'up') save('wake'); else if (a === 'sc-ok') save();
+    else if (a === 'say') sayIt(b, briefText(d)); else if (a === 'dk') { s.close(); deenOpen('sl', d); } else if (a === 'zz') save('bed'); else if (a === 'up') save('wake'); else if (a === 'sc-ok') save();
   } });
 }

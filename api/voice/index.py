@@ -12,7 +12,7 @@ F, N_, K, A, D, I, O, S = "\u064b", "\u064c", "\u064d", "\u064e", "\u064f", "\u0
 TAG = ["", "", "", "", S + D, S + N_, S + A, S + F, S + I, S + K, F, K, N_, A, I, O, D, S]
 HAR = "\u064b-\u0652\u0670"
 # كلمات التطبيق التي يخطئ فيها التشكيل الآلي
-FIX = {"نيسب": "نَيْسَب", "رفيق": "رَفِيق", "صرح": "صَرْح", "الشفع": "الشَّفْع", "الوتر": "الوِتْر", "الضحى": "الضُّحَى", "هجري": "هِجْرِيّ", "باجر": "باچِر", "الله": "اللَّه", "لله": "لِلَّه"}
+FIX = {"نيسب": "نَيْسَب", "رفيق": "رَفِيق", "صرح": "صَرْح", "الشفع": "الشَّفْع", "الوتر": "الوِتْر", "الضحى": "الضُّحَى", "هجري": "هِجْرِيّ", "باجر": "باجِر", "أولا": "أَوَّلاً", "أولاً": "أَوَّلاً", "شنو": "شِنُو", "اليوم": "اليَوْم", "مهام": "مَهامّ", "الله": "اللَّه", "لله": "لِلَّه"}
 _lock, _tts, _enc, _dec = threading.Lock(), None, None, None
 def load():
     global _tts, _enc, _dec
@@ -33,8 +33,8 @@ def shape(t):
     for seg in re.split(r"([^\u0621-\u063a\u0641-\u0652\u0670 ]+)", t):
         if not re.search(r"[\u0621-\u064a]", seg): out.append(seg); continue
         if len(re.findall("[" + HAR + "]", seg)) < len(re.findall(r"[\u0621-\u064a]", seg)) * .3:
-            bare = re.sub("[" + HAR + "]", "", seg); core = " ".join(bare.split()); done = _marks(core).split(" ") if core else []
-            done = [FIX.get(w, d) for w, d in zip(core.split(" "), done)]
+            raw = seg.split(); bare = re.sub("[" + HAR + "]", "", seg); core = " ".join(bare.split()); done = _marks(core).split(" ") if core else []
+            done = [r if re.search("[" + HAR + "]", r) else FIX.get(w, d) for r, w, d in zip(raw, core.split(" "), done)]
             # «مِنْ ال» تُوصل بالفتح، وساكن يليه «ال» يُكسر
             for i in range(len(done) - 1):
                 if done[i + 1].startswith("ال"): done[i] = "مِنَ" if done[i] in ("مِنْ",) else re.sub(O + "$", I, done[i])

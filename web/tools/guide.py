@@ -9,7 +9,10 @@ sql("delete from auth.users where email like '%@example.com' or email like '%@de
 for i,(n,p,c,t,h) in enumerate([('زهراء',245,96,6,5),('علي حسين',210,90,6,4),('مريم',150,78,4,4),('نور',95,60,2,3)] if A else [('Zahra',245,96,6,5),('Ali',210,90,6,4),('Maryam',150,78,4,4),('Noor',95,60,2,3)]):
     u=sql(f"insert into auth.users(email,email_confirmed_at) values('b{i}@demo.x',now()) returning id").split()[0]; sql(f"insert into mh.board(user_id,name) values('{u}','{n}'); insert into mh.board_days values(mh.today(),'{u}',{p},{c},{t},{h})")
 TODAY=D.date.fromisoformat(sql('select mh.today()')); START=TODAY-D.timedelta(9)
-caps=[];snds=[];n=0
+caps=[];snds=[];n=0;SR=44100;VO=[]
+# صوت رفيق من tools/voice.py في /tmp/guide-voice
+if LOGIN and os.path.exists('/tmp/guide-voice'):
+    for k in ('g1','g2','g3','g4',None,'g5','g6','g7','g8','g9'): VO.append(None if not k else np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',f"/tmp/guide-voice/{'ar' if A else 'en'}-{k}.mp3",'-f','s16le','-ac','1','-ar',str(SR),'-'],capture_output=True).stdout,'<i2')/32768)
 JS="""(()=>{const h=document.documentElement;const f=document.createElement('div');f.id='fg';f.style.cssText='position:fixed;z-index:9999;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.55);border:2.5px solid rgba(15,60,70,.75);box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;transform:translate(195px,900px);opacity:0';h.append(f);const s=document.createElement('style');s.textContent='::-webkit-scrollbar{display:none}';h.append(s);window.__f=(x,y,k,o)=>{f.style.transform=`translate(${x}px,${y}px) scale(${k})`;f.style.opacity=o}})()"""
 with P() as p:
     b=p.chromium.launch(channel='chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars']); c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=1.5,locale='ar-IQ' if A else 'en-GB',timezone_id='Asia/Baghdad',service_workers='block',has_touch=True); c.add_init_script(f"localStorage.mh_lang='{'ar' if A else 'en'}';localStorage.mh_held='1'"); g=c.new_page(); g.on('pageerror',lambda e:print('ERR',e))
@@ -21,7 +24,12 @@ with P() as p:
             g.clock.run_for(1000//FPS+(1 if n%3<2 else 0)); n+=1
             if not QUICK or n%12==0: ff.stdin.write(g.screenshot(type='jpeg',quality=93))
     def wait(s): fr(int(s*FPS))
-    def cap(t): caps.append((n,t))
+    def cap(t):
+        # لا يبدأ كلام قبل أن ينتهي الذي قبله
+        if caps and len(caps)<=len(VO) and VO[len(caps)-1] is not None:
+            need=caps[-1][0]+int((len(VO[len(caps)-1])/SR+.25)*FPS)
+            if n<need: fr(need-n)
+        caps.append((n,t))
     def snd(k): snds.append((n,k))
     def fg(s=1,o=1): g.evaluate(f'__f&&__f({X[0]},{X[1]},{s},{o})')
     def move(x,y,k=11):
@@ -60,6 +68,7 @@ with P() as p:
         g.evaluate("""t=>{const d=document.createElement('div');d.id='mb';d.style.cssText='position:fixed;z-index:9000;inset:0;background:#eef2f3;color:#1c2730;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:30px';d.innerHTML='<svg width="150" height="150" viewBox="0 0 48 48" fill="none" stroke="#1f7f86" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="21" fill="#fff"/><circle cx="24" cy="19" r="6"/><path d="M13 36c1.500-6 6-8.500 11-8.500S33.500 30 35 36"/></svg><small style="color:#5b6b78">'+t[0]+'</small><b style="font-size:21px">'+t[1]+'</b>';document.body.append(d)}""",L(['رسم توضيحي','اختر حسابك، ثم «متابعة»'],['Illustration','Choose your account, then continue'])); wait(2.8)
         g.evaluate("document.querySelector('#mb').style.zIndex=9000"); g.fill('[name=m]','x'+MAIL); g.evaluate("document.querySelector('.au form [type=submit]').click()"); g.wait_for_selector('[name=c]',state='attached'); g.fill('[name=c]','123456',force=True); g.evaluate("document.querySelector('.au form [type=submit]').click()"); g.wait_for_selector('.sh',timeout=20000,state='attached'); g.wait_for_timeout(600); g.evaluate("document.querySelector('#mb')?.remove()"); snd('done')
         cap(L('وصلت. هذا أول يومك على الطريق','You are in. Day one on your road')); wait(1.6); hide()
+        g.wait_for_selector('#wa0'); g.fill('#wa0','28')
         for k in ('who','next','done'): g.wait_for_selector(f'.sh [data-a={k}]'); g.evaluate(f"document.querySelector('.sh [data-a={k}]').click()"); g.clock.run_for(600); g.wait_for_timeout(500)
         g.clock.run_for(1500); g.wait_for_timeout(1200); g.evaluate("document.querySelector('#coach')?.remove()"); wait(2.6)
         cap(L('للإضافة: اضغط رفيق مطولاً','To add: press and hold Rafiq')); x,y=at('#fab'); move(x,y); wait(.5); fg(.75); g.mouse.move(x,y); g.mouse.down(); fr(16); g.mouse.up(); snd('open'); fg(1); wait(1.6)
@@ -70,7 +79,7 @@ with P() as p:
         cap(L('صارت في مهامك وعلى طريق يومك','Now it is in your tasks and on your road')); wait(2.6); ff.stdin.close(); ff.wait(); print('لقطات',n,'مدة',n/FPS)
     else:
         cap(L('افتح نيسب واكتب بريدك، ولا كلمة سر تحفظها','Open Naysab and type your email. No password')); wait(1.2); tap('[name=m]'); typ('[name=m]',MAIL); tap('[type=submit]',hold=.1); g.wait_for_selector('[name=c]'); cap(L('اكتب الرمز الذي وصلك في الرسالة','Enter the code from your inbox')); wait(1); typ('[name=c]','123456'); tap('[type=submit]',s='add',hold=.1); g.wait_for_selector('.sh h2'); g.wait_for_timeout(700); g.evaluate("document.querySelector('#fg')||0"); 
-        cap(L('اختر من يمشي في مسارك: عمره ولباسه','Choose who walks your road')); wait(1.4); tap('#wa'); typ('#wa','28'); g.press('#wa','Tab'); fr(4); tap('.sh [data-a=w-f][data-v=b]',s='pop',hold=.9); g.wait_for_timeout(300); wait(.8); tap('.sh [data-a=who]',hold=.4)
+        cap(L('اختر من يمشي في مسارك: عمره ولباسه','Choose who walks your road')); wait(1.4); tap('#wa'); typ('#wa','28'); g.press('#wa','Tab'); fr(4); tap('.sh [data-a=w-f][data-v=b]',s='pop',hold=.9); g.wait_for_timeout(300); wait(.8); g.fill('#wa0','28'); tap('.sh [data-a=who]',hold=.4)
         cap(L('مدينتك تحدد مواقيت الصلاة ومنظر السماء','Your city sets prayer times and the scenery')); wait(.8); tap('.sh [data-a=city]',s='open',hold=.6); tap('#cq'); typ('#cq',L('الرمادي','Ramadi')); tap('.sh:last-of-type #cl button',s='pop',hold=.6); tap('.sh [data-a=next]',hold=.4)
         cap(L('ابدأ بثلاث عادات تكفيك','Start with three habits')); wait(1); tap('.sh [data-a=h][data-v="0:2"]',s='pop',hold=.4); tap('.sh [data-a=done]',s='add',hold=.2); g.wait_for_timeout(1800); hide(); wait(1.2)
         cap(L('هذا يومك: طريق من الفجر إلى الليل، بسماء مدينتك','Your day is a road, from dawn to night')); wait(1.6); scroll(560,3.2); scroll(1080,3.2); wait(.4); scroll(0,1.6)
@@ -125,7 +134,10 @@ for k,s in snds:
     elif s=='pop': note(P5[6],t,.11,.2)
     elif s=='add': note(P5[2],t,.12,.26); note(P5[4],t+.07,.12,.32)
     else: note(P5[4],t,.15,.34); note(P5[7],t+.085,.14,.55)
-d=int(.11*SR); wet=au.copy(); wet[d:]+=au[:-d]*.22; wet[2*d:]+=au[:-2*d]*.07; w=wave.open(f'{TMP}/a.wav','wb'); w.setparams((1,2,SR,0,'NONE','')); w.writeframes((np.clip(wet*1.5,-1,1)*32767).astype('<i2').tobytes()); w.close()
+d=int(.11*SR); wet=au.copy(); wet[d:]+=au[:-d]*.22; wet[2*d:]+=au[:-2*d]*.07; wet=wet*1.5*(.45 if VO else 1)
+for (f,_),v in zip(caps,VO):
+    if v is not None: i=int((f/FPS+.15)*SR); q=v[:max(0,len(wet)-i)]; wet[i:i+len(q)]+=q*.95
+w=wave.open(f'{TMP}/a.wav','wb'); w.setparams((1,2,SR,0,'NONE','')); w.writeframes((np.clip(wet,-1,1)*32767).astype('<i2').tobytes()); w.close()
 with open(f'{TMP}/l.txt','w') as f:
     for i,(k,t) in enumerate(caps): f.write(f"file 'c{i}.png'\nduration {((caps[i+1][0] if i+1<len(caps) else n)-(k if i else 0))/FPS}\n")
     f.write(f"file 'c{len(caps)-1}.png'\n")

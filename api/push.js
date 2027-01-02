@@ -14,11 +14,12 @@ function encrypt(text, p256dh, auth, pair = c.createECDH("prime256v1"), salt = c
 }
 function vapid(aud, pub, priv, now = Date.now()) {
   const P = un(pub), key = c.createPrivateKey({ format: "jwk", key: { kty: "EC", crv: "P-256", x: b64(P.subarray(1, 33)), y: b64(P.subarray(33)), d: priv } });
-  const head = `${b64('{"typ":"JWT","alg":"ES256"}')}.${b64(JSON.stringify({ aud, exp: Math.floor(now / 1000) + 43200, sub: "https://mihwer-sarh.vercel.app" }))}`;
+  const head = `${b64('{"typ":"JWT","alg":"ES256"}')}.${b64(JSON.stringify({ aud, exp: Math.floor(now / 1000) + 43200, sub: "https://naysab.vercel.app" }))}`;
   return `vapid t=${head}.${b64(c.sign("sha256", Buffer.from(head), { key, dsaEncoding: "ieee-p1363" }))}, k=${pub}`;
 }
 /* الصلاة لا تنفع بعد وقتها، والتذكير العادي يبقى صالحاً لهاتف كان مطفأً. والموضوع يجعل الجديد يحل محل القديم في الطابور */
 const life = m => { const t = String((m && m.tag) || ""), k = t.split(":")[0]; return { ttl: /^(p|q|mp)$/.test(k) ? "1800" : /^(t|h|g|a|e)$/.test(k) ? "7200" : "21600", urgency: /^(p|q|mp|t|a)$/.test(k) ? "high" : "normal", ...(t ? { topic: c.createHash("sha1").update(t).digest("base64url").slice(0, 30) } : {}) }; };
+const DEAD = /VapidPkHashMismatch|BadDeviceToken|Unregistered|ExpiredToken|do not correspond to the credentials|unsubscribed or expired/i;
 function keys() { const e = c.createECDH("prime256v1"); e.generateKeys(); return { pub: b64(e.getPublicKey()), priv: b64(Buffer.concat([Buffer.alloc(32 - e.getPrivateKey().length), e.getPrivateKey()])) }; }
 module.exports = async (req, res) => {
   res.setHeader("cache-control", "no-store"); if (req.method !== "POST") return res.status(405).end();
@@ -27,7 +28,9 @@ module.exports = async (req, res) => {
   if (u.protocol !== "https:" || u.port || u.username || !HOST.test(u.hostname) || !b.pub || !b.priv || JSON.stringify(b.msg || "").length > 2500) return res.status(400).end();
   try {
     const r = await fetch(u, { method: "POST", redirect: "error", signal: AbortSignal.timeout(6000), headers: { authorization: vapid(u.origin, b.pub, b.priv), "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ...life(b.msg) }, body: encrypt(JSON.stringify(b.msg), b.sub.p256dh, b.sub.auth) });
-    if (r.status === 404 || r.status === 410) return res.status(410).send(u.href); return res.status(r.ok ? 200 : 502).send(String(r.status));
+    /* اشتراك مات، أو اشترك بمفتاح قديم: يُزال من القاعدة، ويشترك الهاتف من جديد حين يُفتح التطبيق */
+    const why = r.ok ? "" : (await r.text().catch(() => "")).slice(0, 400);
+    if (r.status === 404 || r.status === 410 || ((r.status === 400 || r.status === 403) && DEAD.test(why))) return res.status(410).send(u.href); return res.status(r.ok ? 200 : 502).send(String(r.status));
   } catch { return res.status(502).end(); }
 };
-Object.assign(module.exports, { encrypt, vapid, keys, life });
+Object.assign(module.exports, { encrypt, vapid, keys, life, DEAD });

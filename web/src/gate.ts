@@ -4,6 +4,7 @@ import { all, exportAll, fileName } from './store.ts';
 import { signOut, logo } from './account.ts';
 import { litAll } from './plan.ts';
 import { esc, L, num } from './util.ts';
+import { cue } from './speak.ts';
 import { $, $$, closeAll, confetti, ic, toast } from './ui.ts';
 import { first } from './me.ts';
 import { play } from './sound.ts';
@@ -24,7 +25,7 @@ export function gate(me: Me, back: () => void): void {
   document.body.className = `gate${cv ? ' scn' : ''}`; document.body.innerHTML = `<main class="gt"><section><span class="gt-l">${logo(46)}</span><h1>${st ? L('حسابك متوقف الآن', 'Your account is paused') : n ? L(`${esc(n)}، طريقك ينتظرك`, `${esc(n)}, your road is waiting`) : L('طريقك ينتظرك', 'Your road is waiting')}</h1><p>${st ? L('بياناتك محفوظة كما هي. راسلنا لنعيد تشغيله.', 'Your data is safe. Write to us to resume.') : me.plan === 'paid' ? L('انتهت مدة اشتراكك. أدخل رمز التفعيل وتعود إلى حيث توقفت.', 'Your plan has ended. Enter a code and pick up where you left.') : L('انتهت التجربة، وكل ما سجلته محفوظ. أدخل رمز التفعيل وتعود إلى حيث توقفت.', 'The trial is over and everything you logged is safe. Enter a code to continue.')}</p>
     ${done + hb + lit ? `<div class="gt-n">${X.map(([i, v, l]) => `<div>${ic(i)}<b>${v}</b><small>${l}</small></div>`).join('')}</div>` : ''}${st ? '' : `${gift ? `<button type="button" class="gft" data-a="gift">${ic('gift')}<span><b>${L('وصلك رمز هدية من صَرح', 'A gift code from Sarh')}</b><small>${L('المسه ليُفعّل حسابك', 'Tap to activate')}</small></span></button>` : ''}<div class="gt-c">${codeBox()}</div>`}
     <a class="btn ghost" href="${st ? 'https://instagram.com/sarh.1448' : 'https://sarh-site.vercel.app'}" target="_blank" rel="noopener">${st ? L('راسل صَرح', 'Write to Sarh') : L('احصل على رمز من صَرح', 'Get a code from Sarh')}</a><div class="gt-f"><button type="button" class="link" data-a="exp">${L('احفظ نسخة من بياناتي', 'Save a copy of my data')}</button><button type="button" class="link" data-a="re">${L('فعّلوني، أعد الفحص', 'I was activated, check again')}</button><button type="button" class="link" data-a="out">${L('خروج', 'Sign out')}</button></div></section></main>`; if (cv) document.body.prepend(cv);
-  const ok = (): void => { $('.gt')!.classList.add('open'); play('day'); confetti(); setTimeout(back, 900); };
+  const ok = (): void => { $('.gt')!.classList.add('open'); play('day'); confetti(); setTimeout(() => void cue('open'), 500); setTimeout(back, 900); };
   if (!st) { bindCode(document, ok); if (gift) $('.gft')!.addEventListener('click', () => { const i = $<HTMLInputElement>('#acd')!; i.value = gift.c; i.dispatchEvent(new Event('input')); $<HTMLButtonElement>('[data-a=act]')!.click(); }); }
   $('.gt')!.addEventListener('click', e => { const a = (e.target as Element).closest<HTMLElement>('[data-a]')?.dataset.a; if (a === 'out') void signOut(); else if (a === 're') { toast(L('أتحقق الآن…', 'Checking…')); back(); } else if (a === 'exp') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([exportAll()], { type: 'application/json' })); l.download = fileName(); l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); } });
 }

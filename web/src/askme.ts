@@ -1,14 +1,15 @@
 /** أسئلة تنتظر جواباً: الوضوء، ثم الصلاة، ثم الأذكار. اللوحة لا تُغلق إلا بجواب، ولو كان «ذكّرني بعد قليل». */
 import { canWrite, get, isDemo, patch, pref } from './store.ts';
 import { habitFull, taskDone } from './act.ts';
-import { deenOn, sunOf } from './day.ts';
+import { bedAt, deenOn, sunOf, wakeOf } from './day.ts';
 import { prayed } from './rise.ts';
 import { pname, PRAYERS } from './sky.ts';
 import { deenMark, deenOpen, dname } from './deen.ts';
 import { answer, jumuaToday, pray, prayTap } from './worship.ts';
-import { L, mins, t12, fromMins, today } from './util.ts';
+import { dow, L, mins, t12, fromMins, today } from './util.ts';
 import { $, ic, sheet, sheetOpen, toast, type Sheet } from './ui.ts';
 import { play } from './sound.ts';
+import { cue, hush } from './speak.ts';
 export type Q = { k: 'wudu' | 'pray'; p: string } | { k: 'dhk'; p: 'am' | 'pm' | 'sl' };
 const nowM = (): number => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 /** تأجيل على هذا الجهاز وحده: مفتاح السؤال ووقت عودته */
@@ -20,7 +21,7 @@ export const unsnooze = (): void => { try { localStorage.removeItem('mh_zz'); } 
 export function nextQ(all = false): Q | null {
   const p = pref(); if (p.pray === false) return null; const t = today(), x = prayed(t), s = sunOf(t), m = nowM(), z = snoozes(), free = (q: Q): boolean => all || (z[keyOf(q)] || 0) <= Date.now(), ends = [s.rise, s.a, s.m, s.i, 1440], out: Q[] = [];
   if (!x.ex) { const i = PRAYERS.findIndex((k, j) => m >= s[k] && m < ends[j]), k = PRAYERS[i]; if (k && !x[k]) { if (p.wudu !== false && !x['w' + k]) out.push({ k: 'wudu', p: k }); else out.push({ k: 'pray', p: k }); } }
-  if (p.dhkRem !== false) { const b = mins(p.bed || '23:00'), bm = (b < 720 ? b + 1440 : b) - 15; if (deenOn('am') && !x.am && m >= s.f + 20 && m < s.d) out.push({ k: 'dhk', p: 'am' }); if (deenOn('pm') && !x.pm && m >= s.a + 25 && m < s.i) out.push({ k: 'dhk', p: 'pm' }); if (deenOn('sl') && !x.sl && (m >= bm && m < 1440)) out.push({ k: 'dhk', p: 'sl' }); }
+  if (p.dhkRem !== false) { const b = mins(bedAt(t)), bm = (b < 720 ? b + 1440 : b) - 15; const aw = p.wk?.[dow(t)]?.w ? Math.max(s.f + 20, mins(wakeOf(t)) + 10) : s.f + 20; if (deenOn('am') && !x.am && m >= aw && m < s.d) out.push({ k: 'dhk', p: 'am' }); if (deenOn('pm') && !x.pm && m >= s.a + 25 && m < s.i) out.push({ k: 'dhk', p: 'pm' }); if (deenOn('sl') && !x.sl && (m >= bm && m < 1440)) out.push({ k: 'dhk', p: 'sl' }); }
   return out.find(free) || null;
 }
 let cur: Sheet | null = null;
@@ -31,9 +32,9 @@ export function askNow(all = false): boolean {
     : q.k === 'pray' ? [L(`هل صليت ${name}؟`, `Did you pray ${name}?`), L(`وقتها منذ ${at}`, `Since ${at}`), 'mosque', B('p1', L('نعم، صليت', 'Yes, I prayed'), 'grn', 'check') + B('p0', L('ليس بعد، اسألني بعد ربع ساعة', 'Not yet, ask in 15 minutes'), 'ghost') + (pref().who?.g === 'f' ? B('ex', L('عندي عذر اليوم', 'Excused today'), 'ghost') : '')]
     : [L(`هل قرأت ${name}؟`, `Did you read ${name}?`), L('دقائق قليلة تحفظ يومك', 'It takes a few minutes'), q.p === 'am' ? 'sun' : q.p === 'pm' ? 'dusk' : 'moon', B('d1', L('نعم، قرأتها', 'Yes, I read them'), 'grn', 'check') + B('do', L('أقرؤها الآن', 'Read them now'), 'blu2') + B('d0', L('اسألني بعد نصف ساعة', 'Ask in 30 minutes'), 'ghost')];
   const s = (cur = sheet({ title, cls: `must m-${q.k}`, html: `<div class="mq"><i>${ic(icon)}</i><p>${line}</p>${btns}</div>`, closed: () => { cur = null; }, on: a => {
-    s.close(); if (a === 'w1' || a === 'w2') { answer(q.p, a === 'w1' ? 1 : 2); snooze({ k: 'pray', p: q.p }, 12); } else if (a === 'go') snooze(q, 5); else if (a === 'p1') prayTap(t, q.p); else if (a === 'p0') snooze(q, 15); else if (a === 'ex') answer('ex', 1); else if (a === 'd1') deenMark(t, q.p, true); else if (a === 'do') { snooze(q, 20); deenOpen(q.p, t); return; } else snooze(q, 30);
+    hush(); s.close(); if (a === 'w1' || a === 'w2') { answer(q.p, a === 'w1' ? 1 : 2); snooze({ k: 'pray', p: q.p }, 12); } else if (a === 'go') snooze(q, 5); else if (a === 'p1') prayTap(t, q.p); else if (a === 'p0') snooze(q, 15); else if (a === 'ex') answer('ex', 1); else if (a === 'd1') deenMark(t, q.p, true); else if (a === 'do') { snooze(q, 20); deenOpen(q.p, t); return; } else snooze(q, 30);
     setTimeout(() => askNow(), 900); } }));
-  s.el.querySelectorAll('[data-x]').forEach(e => e.removeAttribute('data-x')); $('header .rb', s.el)?.remove(); play('open'); return true;
+  s.el.querySelectorAll('[data-x]').forEach(e => e.removeAttribute('data-x')); $('header .rb', s.el)?.remove(); play('open'); setTimeout(() => { if (cur === s) void cue(q.k === 'dhk' ? q.p : `${q.k}-${q.p === 'd' && jumuaToday() ? 'j' : q.p}`); }, 420); return true;
 }
 export const asking = (): boolean => !!cur;
 /** زر داخل الإشعار نفسه: #do=w1:2026-12-26:a */

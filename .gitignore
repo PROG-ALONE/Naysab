@@ -32,3 +32,6 @@ build-output/
 !web/public/**
 # قيم عامة تظهر في المتصفح بطبيعتها
 !web/.env.production
+
+api/voice/m/
+api/hear/m/

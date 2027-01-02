@@ -3,6 +3,7 @@
 !/web
 !/api
 !/vercel.json
+!/.python-version
 /api/_lib
 /api/v1
 /api/*.test.cjs

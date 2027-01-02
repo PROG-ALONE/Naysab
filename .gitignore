@@ -35,3 +35,4 @@ build-output/
 
 api/voice/m/
 api/hear/m/
+__pycache__/

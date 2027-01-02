@@ -9,12 +9,10 @@
     },
     "api/voice/index.py": {
       "maxDuration": 30,
-      "memory": 2048,
       "excludeFiles": "{web,api/hear,node_modules}/**"
     },
     "api/hear/index.py": {
       "maxDuration": 30,
-      "memory": 2048,
       "excludeFiles": "{web,api/voice,node_modules}/**"
     }
   },
@@ -77,5 +75,13 @@
         }
       ]
     }
+  ],
+  "build": {
+    "env": {
+      "VERCEL_SUPPORT_LARGE_FUNCTIONS": "1"
+    }
+  },
+  "regions": [
+    "fra1"
   ]
 }
